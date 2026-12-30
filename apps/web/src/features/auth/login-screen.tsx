@@ -43,9 +43,7 @@ export function LoginScreen() {
           <PeaAvatar key={pea.seed} {...pea} />
         ))}
       </div>
-      <h1 className="mt-6 text-[28px] font-bold tracking-tight">
-        Who’s there?
-      </h1>
+      <h1 className="mt-6 text-[28px] font-semibold">Who’s there?</h1>
       <p className="mt-1 text-center text-[17px] text-muted-foreground">
         Your peas would like the passcode, please.
       </p>
@@ -71,7 +69,7 @@ export function LoginScreen() {
             disabled={passcode === "" || isChecking}
             className="relative flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none after:absolute after:-inset-1.5 focus-visible:ring-2 focus-visible:ring-ring disabled:bg-secondary disabled:text-muted-foreground"
           >
-            <ArrowUp className="size-5" strokeWidth={2.6} />
+            <ArrowUp className="size-5" strokeWidth={2.5} />
           </button>
         </div>
         <p

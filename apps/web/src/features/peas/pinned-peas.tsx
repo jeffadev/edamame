@@ -21,8 +21,8 @@ export function PinnedPeas({ peas, selectedId }: PinnedPeasProps) {
             to="/p/$peaId"
             params={{ peaId: pea.id }}
             className={cn(
-              "flex flex-col items-center gap-1.5 rounded-3xl px-1 pt-2 pb-2 outline-none focus-visible:bg-accent active:bg-accent",
-              pea.id === selectedId && "wide:bg-primary",
+              "flex flex-col items-center gap-1.5 rounded-3xl px-1 pt-2 pb-2 outline-none focus-visible:bg-accent active:bg-accent wide:focus-visible:ring-2 wide:focus-visible:ring-ring",
+              pea.id === selectedId && "wide:bg-secondary",
             )}
           >
             <span className="relative">
@@ -32,7 +32,7 @@ export function PinnedPeas({ peas, selectedId }: PinnedPeasProps) {
                 className="size-22 wide:size-16"
               />
               {isBusy(pea.status) && (
-                <span className="absolute -top-1 -right-3 rounded-full bg-bubble px-2.5 py-2 shadow-md">
+                <span className="absolute -top-1 -right-3 rounded-full bg-bubble-muted px-2.5 py-2 shadow-md">
                   <TypingPeas className="scale-90" />
                 </span>
               )}
@@ -45,7 +45,12 @@ export function PinnedPeas({ peas, selectedId }: PinnedPeasProps) {
                   className="size-2 shrink-0 rounded-full bg-tint"
                 />
               )}
-              <span className="truncate text-muted-foreground in-[.wide\:bg-primary]:wide:text-primary-foreground">
+              <span
+                className={cn(
+                  "truncate text-muted-foreground",
+                  pea.id === selectedId && "wide:text-foreground",
+                )}
+              >
                 {pea.name}
               </span>
             </span>

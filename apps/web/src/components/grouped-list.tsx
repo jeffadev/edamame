@@ -78,7 +78,7 @@ export function Row({
           {title}
         </span>
         {detail !== undefined && (
-          <span className="mt-0.5 block text-[14px] wrap-break-word text-muted-foreground">
+          <span className="mt-0.5 block text-[13px] wrap-break-word text-muted-foreground">
             {detail}
           </span>
         )}

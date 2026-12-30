@@ -50,7 +50,7 @@ export function ContactCard({
           value={pea.name}
           isRequired
           onSave={(name) => savePea(pea.id, { name })}
-          className="mt-3 h-11 text-[28px] font-bold tracking-tight"
+          className="mt-3 h-11 text-[28px] font-semibold"
         />
         <InlineEdit
           key={`tagline-${pea.tagline}`}

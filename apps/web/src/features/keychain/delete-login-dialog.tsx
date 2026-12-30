@@ -55,14 +55,14 @@ export function DeleteLoginDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="h-11 text-[16px]">
+          <AlertDialogCancel className="h-11 text-[17px]">
             Keep
           </AlertDialogCancel>
           <Button
             variant="destructive"
             disabled={isWorking}
             onClick={() => void remove()}
-            className="h-11 text-[16px]"
+            className="h-11 text-[17px]"
           >
             Delete
           </Button>

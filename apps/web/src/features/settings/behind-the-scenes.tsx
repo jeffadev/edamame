@@ -108,13 +108,13 @@ function RestartDialog({ isOpen, onOpenChange }: RestartDialogProps) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="h-11 text-[16px]">
+          <AlertDialogCancel className="h-11 text-[17px]">
             Not now
           </AlertDialogCancel>
           <Button
             disabled={isWorking}
             onClick={() => void restart()}
-            className="h-11 text-[16px]"
+            className="h-11 text-[17px]"
           >
             Restart
           </Button>

@@ -52,10 +52,13 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   --radius-bubble: 1.1875rem;
+  /* One curve for everything that moves, the sheets included. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-timing-function: var(--ease-out);
   --animate-pea-bounce: pea-bounce 1.1s ease-in-out infinite;
   --animate-shell-wiggle: shell-wiggle 0.9s ease-in-out infinite;
   --animate-pop-out: pop-out 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-  --animate-bubble-in: bubble-in 0.24s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  --animate-bubble-in: bubble-in 0.24s var(--ease-out) both;
   --animate-flash: flash 1.6s ease-out both;
 
   @keyframes pea-bounce {
@@ -105,7 +108,7 @@
   --card-foreground: var(--foreground);
   --popover: oklch(0.19 0.011 128);
   --popover-foreground: var(--foreground);
-  --primary: #3f8b28;
+  --primary: #3c8426;
   --primary-foreground: #fff;
   --secondary: oklch(0.29 0.013 128);
   --secondary-foreground: var(--foreground);
@@ -122,7 +125,7 @@
   --bubble: oklch(0.275 0.009 128);
   --bubble-foreground: var(--foreground);
   --bubble-muted: oklch(0.345 0.012 128);
-  --bar: oklch(0.17 0.012 128 / 78%);
+  --bar: oklch(0.17 0.012 128 / 92%);
   --terminal: oklch(0.125 0.012 135);
   --leaf: oklch(0.62 0.15 134);
   --leaf-deep: oklch(0.4 0.1 136);

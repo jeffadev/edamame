@@ -37,9 +37,9 @@ export function ThreadHeader({ pea, onOpenCard, ref }: ThreadHeaderProps) {
         }
         className="absolute top-(--safe-top) left-1 flex h-13 min-w-11 items-center rounded-full pr-2 text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50 wide:hidden"
       >
-        <ChevronLeft className="size-9" strokeWidth={2.1} />
+        <ChevronLeft className="size-9" />
         {unreadElsewhere > 0 && (
-          <span className="-ml-1 flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-primary px-1.5 text-[14px] text-primary-foreground tabular-nums">
+          <span className="-ml-1 flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-primary px-1.5 text-[13px] text-primary-foreground tabular-nums">
             {Math.min(unreadElsewhere, MAX_BADGE)}
           </span>
         )}

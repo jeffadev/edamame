@@ -65,14 +65,14 @@ export function CompostRow({ pea, onComposted }: CompostRowProps) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-11 text-[16px]">
+            <AlertDialogCancel className="h-11 text-[17px]">
               Keep
             </AlertDialogCancel>
             <Button
               variant="destructive"
               disabled={isWorking}
               onClick={() => void compost()}
-              className="h-11 text-[16px]"
+              className="h-11 text-[17px]"
             >
               Compost
             </Button>

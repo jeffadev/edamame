@@ -103,11 +103,7 @@ export function MemoryEditor({
       <Group footer="Pinned memories are always on the pea’s mind.">
         <FieldRow label="Pinned">
           <span className="flex-1" />
-          <Switch
-            checked={pinned}
-            onCheckedChange={setPinned}
-            className="h-7.75! w-12.75! [&>span]:size-6.75! [&>span]:bg-white! [&>span[data-checked]]:translate-x-5.25!"
-          />
+          <Switch checked={pinned} onCheckedChange={setPinned} />
         </FieldRow>
       </Group>
       {memory && (

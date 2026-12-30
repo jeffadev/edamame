@@ -134,7 +134,6 @@ function RoutineRow({
             putRoutineItem(await api().updateRoutine(routine.id, { enabled }))
           })
         }
-        className="h-7.75! w-12.75! [&>span]:size-6.75! [&>span]:bg-white! [&>span[data-checked]]:translate-x-5.25!"
       />
     </div>
   )

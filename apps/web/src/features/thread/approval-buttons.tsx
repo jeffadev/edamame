@@ -20,7 +20,7 @@ export function ApprovalButtons({
       {answer.error !== null && (
         <p
           role="alert"
-          className="px-2 pb-2.5 text-[14px] text-pretty text-destructive"
+          className="px-2 pb-2.5 text-[15px] text-pretty text-destructive"
         >
           {answer.error}
         </p>
@@ -32,7 +32,7 @@ export function ApprovalButtons({
           onClick={() => {
             answer.send({ allow: false })
           }}
-          className="h-11 flex-1 text-[16px] text-muted-foreground"
+          className="h-11 flex-1 text-[17px] text-muted-foreground"
         >
           Deny
         </Button>
@@ -40,7 +40,7 @@ export function ApprovalButtons({
           variant={isAnswered ? "secondary" : "default"}
           disabled={answer.isBusy || !canAllow}
           onClick={onAllow}
-          className="h-11 flex-1 text-[16px]"
+          className="h-11 flex-1 text-[17px]"
         >
           Allow
         </Button>

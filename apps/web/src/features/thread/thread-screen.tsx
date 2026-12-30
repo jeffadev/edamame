@@ -186,7 +186,7 @@ function JumpButton({ isVisible, bottom, onClick }: JumpButtonProps) {
       inert={!isVisible}
       style={{ bottom: bottom + 12 }}
       className={cn(
-        "absolute right-4 z-10 flex size-11 items-center justify-center rounded-full border blur-bar shadow-lg transition-all",
+        "absolute right-4 z-10 flex size-11 items-center justify-center rounded-full border blur-bar shadow-lg transition-[scale,opacity]",
         !isVisible && "scale-75 opacity-0",
       )}
     >

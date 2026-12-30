@@ -56,7 +56,7 @@ export function PeaList({ selectedId, onSprout }: PeaListProps) {
       <div className="h-full scroll-area pt-[calc(var(--safe-top)+3.25rem)] pb-[calc(var(--safe-bottom)+1rem)]">
         <h1
           ref={titleRef}
-          className="px-4 pt-1 text-[34px] leading-tight font-bold tracking-tight"
+          className="px-4 pt-1 text-[34px] leading-tight font-semibold"
         >
           Peas
         </h1>

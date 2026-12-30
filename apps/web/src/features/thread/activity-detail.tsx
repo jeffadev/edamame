@@ -74,7 +74,7 @@ function CodeBlock({ text, isOutput }: { text: string; isOutput?: boolean }) {
   return (
     <pre
       className={cn(
-        "mt-3 max-h-80 overflow-auto overscroll-contain rounded-xl bg-terminal p-3 font-mono text-[12.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap select-text",
+        "mt-3 max-h-80 overflow-auto overscroll-contain rounded-sm bg-terminal p-3 font-mono text-[13px] leading-relaxed wrap-anywhere whitespace-pre-wrap select-text",
         isOutput && "mt-1.5 text-muted-foreground",
       )}
     >

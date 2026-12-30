@@ -21,7 +21,7 @@ export function ShotButton({ activity, onView, className }: ShotButtonProps) {
         onView(id)
       }}
       className={cn(
-        "block w-full overflow-hidden rounded-xl bg-terminal outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-80",
+        "block w-full overflow-hidden rounded-sm bg-terminal outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-80",
         className,
       )}
     >

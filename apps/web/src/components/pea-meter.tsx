@@ -1,5 +1,3 @@
-import { cn } from "cn"
-
 const PEAS = 7
 
 interface PeaMeterProps {
@@ -42,9 +40,10 @@ function Pea({ fill }: { fill: number }) {
     <span className="relative size-3.5 shrink-0 overflow-hidden rounded-full bg-black/35">
       <svg viewBox="0 0 16 16" className="absolute inset-0">
         <rect
-          width={16 * fill}
+          width="16"
           height="16"
-          className={cn("fill-leaf transition-[width] duration-500")}
+          style={{ transform: `scaleX(${String(fill)})` }}
+          className="origin-left fill-leaf transition-transform duration-500"
         />
         {fill > 0.4 && (
           <circle cx="5.5" cy="5" r="1.8" className="fill-white/45" />

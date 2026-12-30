@@ -34,12 +34,13 @@ export function PeaBars({ rows }: { rows: UsageSummary["byPea"] }) {
                   est. {estimatedCost(row.totals.estCostUsd)}
                 </span>
               </div>
-              <div className="mt-1.5 h-2">
+              <div className="mt-1.5 h-2 overflow-hidden">
                 <div
+                  // Slides out from the left: moving is smoother than resizing.
                   style={{
-                    width: `${String((row.totals.totalTokens / most) * 100)}%`,
+                    transform: `translateX(max(${String((row.totals.totalTokens / most) * 100 - 100)}%, 4px - 100%))`,
                   }}
-                  className="h-full min-w-1 rounded-r-full bg-leaf transition-[width] duration-300"
+                  className="h-full rounded-r-full bg-leaf transition-transform duration-300"
                 />
               </div>
             </div>

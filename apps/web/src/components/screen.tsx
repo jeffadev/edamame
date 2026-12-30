@@ -39,7 +39,7 @@ export function Screen({
             back.to === "/" && "wide:invisible",
           )}
         >
-          <ChevronLeft className="size-8" strokeWidth={2.2} />
+          <ChevronLeft className="size-8" />
         </Link>
         <h1 className="text-[17px] font-semibold">{title}</h1>
         <div className="justify-self-end">{action}</div>

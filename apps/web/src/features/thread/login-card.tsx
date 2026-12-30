@@ -22,7 +22,6 @@ export function LoginCard({ message, login, isAnswered }: LoginCardProps) {
         <LockKeyhole
           aria-hidden="true"
           className="mt-[3px] size-4 shrink-0 text-tint"
-          strokeWidth={2.4}
         />
         {/* Wraps, never cut short: the end of a host is what identifies it. */}
         <span className="min-w-0 wrap-anywhere select-text">{login.site}</span>

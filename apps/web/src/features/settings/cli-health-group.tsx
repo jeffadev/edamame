@@ -20,7 +20,7 @@ function healthText({ label, installed, loggedIn }: CliHealth) {
       detail: "Its peas can’t think until you sign in on the server.",
     }
   }
-  return { title: `${label} CLI is ready`, detail: "Installed and signed in." }
+  return { title: `${label} CLI is ready`, detail: "Installed and signed in" }
 }
 
 /** One row per CLI the server knows. One that works is enough. */

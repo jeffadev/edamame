@@ -55,7 +55,7 @@ export function ScheduleFields({
   return (
     <Group
       title="When"
-      footer={hasTime || repeat === "cron" ? `In ${timezone} time.` : undefined}
+      footer={hasTime || repeat === "cron" ? `In ${timezone} time` : undefined}
     >
       <FieldRow label="Repeat">
         <RowSelect

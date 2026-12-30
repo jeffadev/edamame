@@ -40,7 +40,7 @@ function NoShot({ isRunning }: { isRunning: boolean }) {
   return (
     <div
       className={cn(
-        "flex aspect-[16/10] items-center justify-center rounded-xl bg-terminal text-[13px] text-muted-foreground",
+        "flex aspect-[16/10] items-center justify-center rounded-sm bg-terminal text-[13px] text-muted-foreground",
         isRunning && "animate-pulse",
       )}
     >

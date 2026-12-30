@@ -33,7 +33,7 @@ export function HelpCard({ message, isAnswered }: HelpCardProps) {
         <Button
           variant={isAnswered ? "secondary" : "default"}
           onClick={openScreen}
-          className="h-11 w-full text-[16px]"
+          className="h-11 w-full text-[17px]"
         >
           Open the screen
         </Button>

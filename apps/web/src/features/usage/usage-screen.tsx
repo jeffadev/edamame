@@ -73,14 +73,14 @@ function UsageDetails({ usage }: { usage: UsageSummary }) {
   return (
     <>
       <div className="pt-7 pb-1 text-center">
-        <p className="text-[52px] leading-none font-bold tracking-tight">
+        <p className="text-[52px] leading-none font-semibold">
           {compactNumber(totals.totalTokens)}
         </p>
         <p className="mt-1.5 text-[15px] text-muted-foreground">
           tokens over {totals.requests.toLocaleString()} requests
         </p>
         <p className="mt-0.5 text-[15px] text-muted-foreground">
-          about {estimatedCost(totals.estCostUsd)}, estimated
+          est. {estimatedCost(totals.estCostUsd)}
         </p>
       </div>
       {usage.daily.length > 1 && (

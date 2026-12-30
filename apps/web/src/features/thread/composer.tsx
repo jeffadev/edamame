@@ -81,7 +81,7 @@ export function Composer({ pea, onSent, ref }: ComposerProps) {
           className="-my-1 flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-60"
         >
           <span className="flex size-8.5 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-            <Plus className="size-5.5" strokeWidth={2.4} />
+            <Plus className="size-5.5" strokeWidth={2.5} />
           </span>
         </button>
         <input
@@ -144,7 +144,7 @@ export function Composer({ pea, onSent, ref }: ComposerProps) {
                 "bg-primary text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground",
               )}
             >
-              <ArrowUp className="size-4.5" strokeWidth={3} />
+              <ArrowUp className="size-4.5" strokeWidth={2.5} />
             </button>
           </div>
         </div>

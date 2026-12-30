@@ -57,7 +57,7 @@ function Logins({ logins, onDelete }: LoginsProps) {
   const [query, setQuery] = useState("")
   if (logins.length === 0) {
     return (
-      <EmptyState title="Nothing saved yet" seed="keychain-pea">
+      <EmptyState title="Nothing saved yet" seed="keychain-pea" isInline>
         When a pea needs to sign in somewhere, it asks you in the chat. Save it
         there and every pea can sign in with it, but none can read it.
       </EmptyState>

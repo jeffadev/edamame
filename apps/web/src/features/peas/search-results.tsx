@@ -14,7 +14,7 @@ import { listTime } from "@/lib/time"
 import { PeaRow } from "./pea-row"
 import { snippetParts } from "./snippet-parts"
 
-const HEADING_CLASS = "px-5 pt-3 pb-1 text-[20px] font-bold"
+const HEADING_CLASS = "px-5 pt-3 pb-1 text-[20px] font-semibold"
 
 interface SearchResultsProps {
   query: string

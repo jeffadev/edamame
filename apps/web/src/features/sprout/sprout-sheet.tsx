@@ -63,9 +63,7 @@ export function SproutSheet({ isOpen, onClose, onMeet }: SproutSheetProps) {
       <SproutShell stage={stage} pea={pea} />
       {pea ? (
         <div className="flex animate-in flex-col items-center text-center delay-300 duration-500 fill-mode-both fade-in">
-          <h2 className="text-[28px] font-bold tracking-tight">
-            Meet {pea.name}
-          </h2>
+          <h2 className="text-[28px] font-semibold">Meet {pea.name}</h2>
           <p className="mt-1 max-w-72 text-[17px] text-pretty text-muted-foreground">
             {pea.tagline}
           </p>

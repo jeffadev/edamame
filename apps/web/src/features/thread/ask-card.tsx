@@ -45,7 +45,7 @@ export function AskDone({ title, detail, isNew }: AskDoneProps) {
           isNew && "animate-in duration-500 zoom-in-0 spin-in-[-45deg]",
         )}
       >
-        <Check aria-hidden="true" className="size-3.5" strokeWidth={3.2} />
+        <Check aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
       </span>
       <p className={cn("text-[15px]", isNew && "animate-in fade-in")}>
         <span className="font-medium">{title}</span>

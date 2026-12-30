@@ -80,6 +80,7 @@ export function SettingsScreen() {
       </Group>
       <KeychainRow />
       <CliHealthGroup clis={clis} />
+      <BehindTheScenes />
       {authRequired && (
         <Group>
           <Row
@@ -89,7 +90,6 @@ export function SettingsScreen() {
           />
         </Group>
       )}
-      <BehindTheScenes />
       <p className="pt-6 text-center text-[13px] text-muted-foreground">
         edamame {serverVersion}
       </p>

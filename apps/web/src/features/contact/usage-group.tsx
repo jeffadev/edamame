@@ -35,10 +35,10 @@ export function UsageGroup({ peaId }: { peaId: string }) {
               <dd className="mt-0.5 flex flex-col items-center">
                 {totals ? (
                   <>
-                    <span className="text-[22px] font-semibold tracking-tight">
+                    <span className="text-[20px] font-semibold tabular-nums">
                       {compactNumber(totals.totalTokens)}
                     </span>
-                    <span className="text-[13px] text-muted-foreground">
+                    <span className="text-[13px] text-muted-foreground tabular-nums">
                       est. {estimatedCost(totals.estCostUsd)}
                     </span>
                   </>

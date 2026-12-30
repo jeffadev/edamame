@@ -25,7 +25,7 @@ export function ReactionBadges({ reactions, isUser }: ReactionBadgesProps) {
           aria-label={`${reaction.by === "user" ? "You" : "Pea"} reacted ${reaction.emoji}`}
           role="img"
           className={cn(
-            "flex size-7.5 animate-bubble-in items-center justify-center rounded-full border-2 border-background text-[14px] leading-none not-first:-ml-2",
+            "flex size-7.5 animate-bubble-in items-center justify-center rounded-full border-2 border-background text-[15px] leading-none not-first:-ml-2",
             reaction.by === "user" ? "bg-primary" : "bg-bubble-muted",
           )}
         >

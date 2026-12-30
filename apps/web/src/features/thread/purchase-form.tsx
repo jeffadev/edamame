@@ -57,7 +57,7 @@ export function PurchaseForm({
           onClick={() => {
             setIsAdding(true)
           }}
-          className="h-11 w-full text-[16px]"
+          className="h-11 w-full text-[17px]"
         >
           Add a card
         </Button>
@@ -66,7 +66,7 @@ export function PurchaseForm({
         <Button
           variant="secondary"
           onClick={() => void cards.refetch()}
-          className="h-11 w-full text-[16px]"
+          className="h-11 w-full text-[17px]"
         >
           Couldn’t load your cards. Try again
         </Button>

@@ -134,7 +134,7 @@ export function RoutineEditor({
           <Group
             footer={
               routine.lastRunAt === null
-                ? "Hasn’t run yet."
+                ? "Hasn’t run yet"
                 : `Last run: ${momentText(routine.lastRunAt)}${routine.lastStatus ? `, ${RUN_TEXT[routine.lastStatus]}` : ""}. Run ${String(routine.runCount)} times.`
             }
           >

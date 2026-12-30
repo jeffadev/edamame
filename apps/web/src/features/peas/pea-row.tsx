@@ -24,8 +24,8 @@ export const PeaRow = memo(function PeaRow({ pea, isSelected }: PeaRowProps) {
       to="/p/$peaId"
       params={{ peaId: pea.id }}
       className={cn(
-        "group flex items-center pr-3 outline-none focus-visible:bg-accent active:bg-accent wide:rounded-2xl wide:pr-2",
-        isSelected && "wide:bg-primary wide:active:bg-primary",
+        "group flex items-center pr-3 outline-none focus-visible:bg-accent active:bg-accent wide:rounded-2xl wide:pr-2 wide:focus-visible:ring-2 wide:focus-visible:ring-ring",
+        isSelected && "wide:bg-secondary",
       )}
     >
       <span className="flex w-5 shrink-0 justify-center wide:w-4">
@@ -43,12 +43,7 @@ export const PeaRow = memo(function PeaRow({ pea, isSelected }: PeaRowProps) {
           <span className="min-w-0 flex-1 truncate text-[17px] font-semibold">
             {pea.name}
           </span>
-          <span
-            className={cn(
-              "shrink-0 text-[15px] text-muted-foreground",
-              isSelected && "wide:text-primary-foreground/80",
-            )}
-          >
+          <span className="shrink-0 text-[15px] text-muted-foreground">
             {listTime(lastActiveAt(pea))}
           </span>
           <ChevronRight
@@ -56,17 +51,12 @@ export const PeaRow = memo(function PeaRow({ pea, isSelected }: PeaRowProps) {
             className="size-4.5 shrink-0 text-muted-foreground/50 wide:hidden"
           />
         </span>
-        <span
-          className={cn(
-            "line-clamp-2 min-h-10 pr-6 text-[15px] leading-5 text-muted-foreground wide:pr-1",
-            isSelected && "wide:text-primary-foreground/80",
-          )}
-        >
+        <span className="line-clamp-2 min-h-10 pr-6 text-[15px] leading-5 text-muted-foreground wide:pr-1">
           {busy === null ? (
             previewText(pea)
           ) : (
             <span className="flex h-5 items-center gap-2">
-              <TypingPeas className={cn(isSelected && "wide:brightness-200")} />
+              <TypingPeas />
               <span className="truncate">{busy}…</span>
             </span>
           )}

@@ -23,7 +23,7 @@ export function ScreenSignal({ peaId }: { peaId: string }) {
       onClick={isOpen ? closeScreen : watchScreen}
       className="absolute top-(--safe-top) right-1.5 flex size-13 animate-in items-center justify-center rounded-full text-tint outline-none fade-in focus-visible:ring-2 focus-visible:ring-ring active:opacity-50"
     >
-      <Monitor className="size-6 animate-pulse" strokeWidth={2.1} />
+      <Monitor className="size-6 animate-pulse" />
     </button>
   )
 }

@@ -41,7 +41,7 @@ export function DraftAttachments({
             }}
             className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-black/70 text-white after:absolute after:-inset-2.5"
           >
-            <X className="size-3.5" strokeWidth={3} />
+            <X className="size-3.5" strokeWidth={2.5} />
           </button>
         </li>
       ))}
