@@ -22,6 +22,20 @@ The others were written for edamame.
 - pstack: https://github.com/cursor/plugins/tree/af458a9b16b38f5777f6961c27cd628910380dfa/pstack
 - mattpocock: https://github.com/mattpocock/skills/tree/558baad362af1352fb24c7998d758ba15ed8d581
 
+## Keeping up with the originals
+
+These are edamame's own versions and are maintained here. They do not update when
+the originals do, on purpose: the originals are written for coding agents, and
+new text in a skill should be read by a person before it reaches a pea.
+
+The links above point at the commit each skill was last compared with. To see
+what is newer, look through the history of
+[pstack](https://github.com/cursor/plugins/commits/main/pstack) and
+[mattpocock/skills](https://github.com/mattpocock/skills/commits/main). Take over
+what helps somebody who texts, then move the commit in the link.
+
+## Licence
+
 Both are under the MIT License:
 
 Copyright (c) 2026 Lauren Tan (pstack)
