@@ -35,7 +35,7 @@ export function ContactCard({
   onOpenPea,
   onComposted,
 }: ContactCardProps) {
-  const brains = useBrains()
+  const brains = useBrains(pea.model)
   return (
     <Sheet open={isOpen} onClose={onClose} title="Contact card">
       <div className="flex flex-col items-center pt-3 pb-1 text-center">

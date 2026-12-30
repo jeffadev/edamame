@@ -1,3 +1,4 @@
+import type { PeaModel } from "@edamame/shared/models"
 import {
   DEFAULT_USER_NAME,
   type Settings,
@@ -16,8 +17,10 @@ const ROW_ID = 1
 
 export function createSettingsService(
   db: Db,
-  config: Config,
+  config: Pick<Config, "defaultModel" | "maxPeas">,
   peas: PeasRepository,
+  /** What new peas run on when nobody picked anything. */
+  usualModel: () => Promise<PeaModel>,
 ) {
   async function row() {
     await db.insert(settings).values({ id: ROW_ID }).onConflictDoNothing()
@@ -34,7 +37,8 @@ export function createSettingsService(
       userName: saved?.userName ?? DEFAULT_USER_NAME,
       timezone:
         saved?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-      defaultModel: saved?.defaultModel ?? config.defaultModel,
+      defaultModel:
+        saved?.defaultModel ?? config.defaultModel ?? (await usualModel()),
       maxPeas: config.maxPeas,
     }
   }

@@ -84,6 +84,9 @@ describe("estimateCostUsd", () => {
     expect(estimateCostUsd("claude-haiku-5-5-20260901", million)).toBeCloseTo(
       0.1 + 0.5 + 0.01 + 0.125 + 0.2,
     )
+    expect(estimateCostUsd("gpt-6.2-sol", million)).toBeCloseTo(
+      2 + 10 + 0.1 + 2.5 + 4,
+    )
   })
 
   it("prices unknown models like the default", () => {

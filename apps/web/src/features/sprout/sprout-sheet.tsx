@@ -20,7 +20,7 @@ interface SproutSheetProps {
 
 export function SproutSheet({ isOpen, onClose, onMeet }: SproutSheetProps) {
   const settings = useLive((state) => state.settings)
-  const brains = useBrains()
+  const brains = useBrains(settings?.defaultModel)
   const peaCount = useLive((state) => Object.keys(state.peas).length)
   const [stage, setStage] = useState<SproutStage>("closed")
   const [pea, setPea] = useState<Pea | null>(null)

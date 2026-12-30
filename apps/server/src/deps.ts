@@ -3,6 +3,7 @@ import type { Approvals } from "./features/approvals/service"
 import type { AttachmentsService } from "./features/attachments/service"
 import type { AuthService } from "./features/auth/service"
 import type { CardsService } from "./features/cards/service"
+import type { CodexGateway } from "./features/clis/codex/gateway"
 import type { ComputerService } from "./features/computer/service"
 import type { DetailsService } from "./features/details/service"
 import type { Clis } from "./features/engine/clis"
@@ -47,6 +48,7 @@ export interface AppDeps {
   routines: RoutinesService
   usage: UsageService
   proxy: UsageProxy
+  codexGateway: CodexGateway
   computer: ComputerService
   engine: Engine
 }

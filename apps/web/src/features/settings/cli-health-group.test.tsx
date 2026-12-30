@@ -28,4 +28,16 @@ describe("CliHealthGroup", () => {
     render(<CliHealthGroup clis={[{ ...READY, loggedIn: false, hint }]} />)
     expect(screen.getByText(hint)).toBeInTheDocument()
   })
+
+  it("does not make a fuss about a second CLI that isn’t there", () => {
+    const hint = "Could not run the Codex CLI."
+    const codex = { ...READY, id: "codex", label: "Codex", hint } as const
+    const missing = { ...codex, installed: false, loggedIn: false }
+    const { rerender } = render(<CliHealthGroup clis={[READY, missing]} />)
+    expect(screen.getByText(/^Optional/)).toBeInTheDocument()
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    const signedOut = { ...READY, loggedIn: false }
+    rerender(<CliHealthGroup clis={[signedOut, missing]} />)
+    expect(screen.getByText(hint)).toBeInTheDocument()
+  })
 })

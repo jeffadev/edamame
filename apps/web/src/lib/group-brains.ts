@@ -7,6 +7,22 @@ export interface BrainGroup<Model> {
 }
 
 /**
+ * Leaves out the models of CLIs that are not installed, but never those of the
+ * CLI in use. With no CLI at all, everything stays: the choice is still real.
+ */
+export function pickableModels<Model extends { id: string; cli: string }>(
+  models: Model[],
+  clis: { id: string; installed: boolean }[],
+  current: string | undefined,
+) {
+  const inUse = models.find(({ id }) => id === current)?.cli
+  const installed = clis.filter((cli) => cli.installed).map(({ id }) => id)
+  return installed.length === 0
+    ? models
+    : models.filter(({ cli }) => cli === inUse || installed.includes(cli))
+}
+
+/**
  * Splits models by the CLI that runs them, in the order they come. Loose about
  * ids on purpose, so tests can make up a CLI that edamame doesn't have.
  */

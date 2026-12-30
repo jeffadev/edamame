@@ -17,8 +17,8 @@ const EVENT_STREAM = "text/event-stream"
 const HUNG_UP_STATUS = 499
 const SECRET_BYTES = 32
 /** Connection-level headers, and encodings that fetch already undid. */
-const DROPPED_REQUEST_HEADERS = ["host", "accept-encoding", "connection"]
-const DROPPED_RESPONSE_HEADERS = [
+export const DROPPED_REQUEST_HEADERS = ["host", "accept-encoding", "connection"]
+export const DROPPED_RESPONSE_HEADERS = [
   "content-encoding",
   "content-length",
   "transfer-encoding",
@@ -77,7 +77,7 @@ function parseRequest(body: ArrayBuffer | undefined) {
   }
 }
 
-function without(headers: Headers, names: string[]) {
+export function without(headers: Headers, names: string[]) {
   return [...headers].filter(([name]) => !names.includes(name))
 }
 

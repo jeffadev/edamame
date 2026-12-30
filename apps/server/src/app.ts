@@ -6,6 +6,7 @@ import { createApprovalsRoutes } from "./features/approvals/routes"
 import { createAttachmentsRoutes } from "./features/attachments/routes"
 import { createAuthGuard, createAuthRoutes } from "./features/auth/routes"
 import { createCardsRoutes } from "./features/cards/routes"
+import { createCodexGatewayRoutes } from "./features/clis/codex/gateway-routes"
 import { createComputerRoutes } from "./features/computer/routes"
 import { createDetailsRoutes } from "./features/details/routes"
 import { createEventsRoutes } from "./features/events/routes"
@@ -28,6 +29,7 @@ export function createApp(deps: AppDeps) {
   return (
     new Hono<AppEnv>()
       .route("/", createProxyRoutes(deps))
+      .route("/", createCodexGatewayRoutes(deps))
       // No HSTS: it would force HTTPS on every other port of this hostname.
       .use(secureHeaders({ strictTransportSecurity: false }))
       .route("/health", createHealthRoutes(deps))

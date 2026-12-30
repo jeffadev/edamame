@@ -1,7 +1,7 @@
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 
-import { DEFAULT_PEA_MODEL, peaModelSchema } from "@edamame/shared/models"
+import { peaModelSchema } from "@edamame/shared/models"
 import { DEFAULT_SERVER_PORT } from "@edamame/shared/routes"
 import { z } from "zod"
 
@@ -15,7 +15,8 @@ const envSchema = z.object({
   EDAMAME_PASSCODE: z.string().optional(),
   EDAMAME_AUTH: z.enum(["on", "off"]).default("on"),
   EDAMAME_CLAUDE_BIN: z.string().optional(),
-  EDAMAME_DEFAULT_MODEL: peaModelSchema.default(DEFAULT_PEA_MODEL),
+  EDAMAME_CODEX_BIN: z.string().optional(),
+  EDAMAME_DEFAULT_MODEL: peaModelSchema.optional(),
   EDAMAME_MAX_PEAS: z.coerce.number().int().min(1).default(12),
   EDAMAME_MAX_CONCURRENT_TURNS: z.coerce.number().int().min(1).default(2),
   EDAMAME_PEA_ANSWER_SECONDS: z.coerce.number().positive().default(600),
@@ -37,7 +38,9 @@ export interface Config {
   passcode: string | undefined
   authEnabled: boolean
   claudeBin: string
-  defaultModel: z.infer<typeof peaModelSchema>
+  codexBin: string
+  /** Undefined: whatever suits the CLIs that are signed in. */
+  defaultModel: z.infer<typeof peaModelSchema> | undefined
   maxPeas: number
   maxConcurrentTurns: number
   /** How long a pea waits for another one's answer. */
@@ -49,8 +52,11 @@ export interface Config {
   isSystemdService: boolean
 }
 
-function findClaude() {
-  return Bun.which("claude") ?? join(homedir(), ".local/bin/claude")
+/** Where a CLI is: as configured, on the PATH, or where installers put it. */
+function findCli(name: string, configured: string | undefined) {
+  return configured
+    ? (Bun.which(configured) ?? configured)
+    : (Bun.which(name) ?? join(homedir(), ".local/bin", name))
 }
 
 /** Fails fast, listing every invalid variable. Empty values count as unset. */
@@ -64,9 +70,8 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
     webDist: resolve(env.EDAMAME_WEB_DIST),
     passcode: env.EDAMAME_PASSCODE,
     authEnabled: env.EDAMAME_AUTH === "on",
-    claudeBin: env.EDAMAME_CLAUDE_BIN
-      ? (Bun.which(env.EDAMAME_CLAUDE_BIN) ?? env.EDAMAME_CLAUDE_BIN)
-      : findClaude(),
+    claudeBin: findCli("claude", env.EDAMAME_CLAUDE_BIN),
+    codexBin: findCli("codex", env.EDAMAME_CODEX_BIN),
     defaultModel: env.EDAMAME_DEFAULT_MODEL,
     maxPeas: env.EDAMAME_MAX_PEAS,
     maxConcurrentTurns: env.EDAMAME_MAX_CONCURRENT_TURNS,

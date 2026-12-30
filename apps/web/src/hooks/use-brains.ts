@@ -1,11 +1,14 @@
 import { useMemo } from "react"
 
-import { groupBrains } from "@/lib/group-brains"
+import { groupBrains, pickableModels } from "@/lib/group-brains"
 import { useLive } from "@/lib/live/store"
 
-/** Every model a pea can run on, grouped by CLI. */
-export function useBrains() {
+/** The models to choose from, grouped by CLI. `current` is always there. */
+export function useBrains(current: string | undefined) {
   const models = useLive((state) => state.models)
   const clis = useLive((state) => state.clis)
-  return useMemo(() => groupBrains(models, clis), [models, clis])
+  return useMemo(
+    () => groupBrains(pickableModels(models, clis, current), clis),
+    [models, clis, current],
+  )
 }

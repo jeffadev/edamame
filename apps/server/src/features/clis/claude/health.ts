@@ -2,10 +2,10 @@ import type { CliHealth } from "@edamame/shared/settings"
 import { z } from "zod"
 
 import { claudeEnv } from "../../../lib/claude-env"
+import { cachedHealth } from "../cached-health"
 import { CLAUDE_LABEL } from "./label"
 
 const CHECK_TIMEOUT_MS = 20_000
-const FRESH_MS = 60_000
 const VERSION_PATTERN = /\d+\.\d+\.\d+/
 const authStatusSchema = z.object({ loggedIn: z.boolean() })
 
@@ -56,31 +56,6 @@ async function check(bin: string): Promise<CliHealth> {
   }
 }
 
-/**
- * Is the CLI usable? Checking starts two processes, so the answer is cached
- * and refreshed in the background: a page load never waits for it twice.
- */
 export function createClaudeHealth(bin: string) {
-  let latest: CliHealth | null = null
-  let checkedAt = 0
-  let running: Promise<CliHealth> | null = null
-
-  function refresh() {
-    running ??= check(bin).then((health) => {
-      latest = health
-      checkedAt = Date.now()
-      running = null
-      return health
-    })
-    return running
-  }
-
-  return async function health(): Promise<CliHealth> {
-    if (latest && Date.now() - checkedAt <= FRESH_MS) {
-      return latest
-    }
-    const pending = refresh()
-    // Something was wrong last time: wait, so fixing it shows right away.
-    return latest?.hint === null ? latest : await pending
-  }
+  return cachedHealth(() => check(bin))
 }

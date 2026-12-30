@@ -1,4 +1,7 @@
-/** US dollars per million tokens, at API list prices. */
+/**
+ * US dollars per million tokens, at API list prices. OpenAI's are those for
+ * requests up to 272,000 tokens: developers.openai.com/api/docs/pricing.
+ */
 interface Price {
   input: number
   output: number
@@ -10,10 +13,15 @@ const PRICES = {
   "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01 },
   "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2 },
+  "gpt-6.2-sol": { input: 2, output: 10, cacheRead: 0.1 },
+  "gpt-6.3-astra": { input: 8, output: 40, cacheRead: 0.4 },
+  "gpt-6.1-terra": { input: 1, output: 5, cacheRead: 0.05 },
+  "gpt-6-luna": { input: 0.1, output: 0.5, cacheRead: 0.01 },
 } as const satisfies Record<string, Price>
 
 /** Unknown models are priced like the default one. */
 const FALLBACK_PRICE: Price = PRICES["claude-opus-5-6"]
+/** The same factors at both: OpenAI's are for 30 minutes and 12 hours. */
 const CACHE_WRITE_5M_FACTOR = 1.25
 const CACHE_WRITE_1H_FACTOR = 2
 const MILLION = 1_000_000

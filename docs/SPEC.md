@@ -2,7 +2,7 @@
 
 A self-hosted home for persistent AI companions called **peas**. Each pea is one
 never-ending text thread, iMessage style. Peas run on a CLI already signed in on
-this machine (the Claude CLI, for now), share one small Linux desktop (**the computer**), keep
+this machine (the Claude CLI or the Codex CLI), share one small Linux desktop (**the computer**), keep
 long-term memory, run **routines** on a schedule, can see their own usage, and
 can **sprout** other peas.
 
@@ -41,8 +41,12 @@ The engine (`features/engine`) knows a CLI only as a `Cli` (`cli.ts`): it starts
 a turn with `converse()` and reads neutral `TurnEvent`s. A pea runs on the CLI
 its model belongs to (`cliOfModel` in `packages/shared/src/models.ts`, looked up
 through `clis.ts`). A session id belongs to one CLI, so moving a pea to a model
-of another one always starts a fresh segment. Everything below about flags and
-messages is the Claude adapter, `features/clis/claude/`.
+of another one always starts a fresh segment. The adapters are described first,
+then the rules that hold for all.
+
+### The Claude adapter
+
+`features/clis/claude/`.
 
 Verified with Claude CLI 2.1.358 and Bun 1.5:
 
@@ -77,7 +81,63 @@ Per turn the Claude adapter calls `query()` with:
   It also puts off the CLI's reminder to give progress updates, which made peas
   narrate long jobs whatever their prompt said (`lib/claude-env.ts`).
 
-Rules:
+### The Codex adapter
+
+`features/clis/codex/`. Verified with Codex CLI 0.180.0 on a ChatGPT login.
+
+A turn is one `codex app-server` child: JSON messages, one a line, over its
+standard input and output. The adapter starts or resumes a _thread_ (Codex's
+word for a session), starts a turn on it, translates what Codex reports, and
+stops the child at the end.
+
+- **The pea's tools** go in as `dynamicTools` with `thread/start`. Codex then
+  asks us to run one (`item/tool/call`), and the answer goes back the same way,
+  pictures included. There is no MCP server, so nothing to guard. The call's id
+  is the id of its step.
+- **A session keeps the tools it began with.** Its folder has a note with a
+  fingerprint of them; when an update of edamame changed the tools, resuming
+  fails in a way that starts a fresh segment.
+- **Its home is ours.** `HOME` and `CODEX_HOME` are `data/codex/<peaId>/`
+  (`scratch` for one-off questions), so the user's own settings, `AGENTS.md`,
+  skills, plugins, MCP servers and memories are never read. The environment is
+  clean. Settings, model list and sessions are in that folder; composting a pea
+  deletes it.
+- **The login is a link**, `auth.json` to `~/.codex/auth.json`, never a copy.
+  Codex supports that: it renews the login through the link and locks the real
+  file meanwhile, so there is one login and no second one to go stale. A login
+  kept in the system's keyring is not found. One with an API key counts as not
+  signed in.
+- **No tools of its own**, in four layers:
+  - `config.toml` turns off the features (`config.ts`): shell, image viewer,
+    sub-agents, plugins, hooks, memories, and so on.
+  - The config cannot turn off everything: which tools a model gets also comes
+    from Codex's model list. The adapter takes that list from the CLI
+    (`codex debug models --bundled`) every turn and hands it back without the
+    shell, the patch tool, the JavaScript host, and Codex's own instructions.
+  - There is no _environment_ to act in: `CODEX_EXEC_SERVER_URL=none` and
+    `environments: []`. The sandbox is read-only besides.
+  - **The gateway checks** (below), and a turn in which Codex reports any other
+    kind of step, or asks for any approval, is stopped.
+- **Web search** is OpenAI's hosted tool. It searches and opens pages from their
+  servers, so it cannot reach this machine or the home network. Steps are
+  reported as `WebSearch` and `WebFetch`, once done: only then does Codex say
+  what it looked for.
+- **Texts sent meanwhile** are added to the result of a tool, which the model
+  reads with its next step. After a web search nothing asks for them.
+- `baseInstructions` is our system prompt, instead of Codex's.
+
+**The gateway** (`gateway.ts`, mounted at `/codex/*`) is where Codex's model
+calls go, as the address of its model provider. It reads which tools each
+request offers. With anything besides the pea's own and web search, or when it
+cannot tell, the request is not sent and the turn fails. Else it goes to
+`https://chatgpt.com/backend-api/codex` untouched. Like the usage proxy it
+passes on the caller's credential, so it has the same guard: a loopback source
+address, no forwarding headers, and a secret. The secret is a random key per
+turn, in a header, given to the child in its environment; it stops working when
+the turn ends. Only `POST /responses` and `/responses/compact` exist. Codex also
+calls `chatgpt.com` directly, to look up the account.
+
+### Rules for every turn
 
 - **One turn at a time per pea.** Texts sent while a turn runs reach that turn
   (see below); what it can no longer take is delivered together as the next.
@@ -95,7 +155,7 @@ Rules:
 
 A new text steers a running turn; it never aborts or restarts it.
 
-- After every successful tool step the CLI asks the engine for what the user
+- After every tool step the adapter asks the engine for what the user
   sent since (`incoming` on the request, `engine/hand-over.ts`). The pea gets
   the texts in `<message>` tags with a `<note>`: keep going, take it into
   account, answer it in the reply. In a routine turn the note adds that
@@ -113,7 +173,8 @@ A new text steers a running turn; it never aborts or restarts it.
 
 With Claude this is a `PostToolUse` hook that returns the texts as
 `additionalContext`, and the same on `PostToolUseFailure`: a tool that fails
-reports only there. If handing over fails, it is logged and the turn goes on.
+reports only there. With Codex they are part of the result of the pea's own
+tools. If handing over fails, it is logged and the turn goes on.
 
 ### Bubbles
 
@@ -185,8 +246,7 @@ An adapter is one folder, `apps/server/src/features/clis/<id>/`, that makes a
   with a `Failure` in plain words, such as how to sign in again.
 - **The pea's tools.** A `CliTool` is a name, a description, a zod shape and
   `run(args, callId)`; offering them is up to the adapter. Claude takes them in
-  process. For Codex that would be an MCP server over HTTP, which only its own
-  children may reach. `callId` must be the `id` in the `tool_start` event, or
+  process, Codex over the pipe to its child. `callId` must be the `id` in the `tool_start` event, or
   screenshots do not show up with their step.
 - **`incoming`**: a way to put texts in front of the model mid-turn. Call it
   only when what it returns is sure to be seen, and let the turn go on if it
@@ -196,7 +256,7 @@ An adapter is one folder, `apps/server/src/features/clis/<id>/`, that makes a
   `features/usage/service.ts`, prices in `pricing.ts`, and the context size
   after each request through `onContextTokens`, which is what triggers a
   rollover. The usage proxy reads Anthropic's responses, so it belongs to the
-  Claude adapter.
+  Claude adapter; Codex reports its own counts after each request.
 - **`ask()`**: a one-off question without tools or history, for naming and
   rollovers, and a cheap `smallModel` for the former.
 - **`health()`**: installed, signed in, and a hint when not. Asked on every page
@@ -205,7 +265,8 @@ An adapter is one folder, `apps/server/src/features/clis/<id>/`, that makes a
 - **`label` and `runsOn`**: its name, and what a pea says it runs on.
 
 In `packages/shared/src/models.ts` it needs an id and label in `CLIS` and
-`CLI_IDS`, and its models with their `cli`. `services.ts` lists the adapters by
+`CLI_IDS`, and its models with their `cli`, the one for everyday use first.
+`services.ts` lists the adapters by
 id, so the type checker asks for the new one.
 
 Those ids are closed lists that the web app checks. A page left open from
@@ -621,6 +682,11 @@ model call to Claude from every pea goes through the server's own proxy:
   $0.10 / $0.50 / $0.01, Fable 5.2 $8 / $40 / $0.20; cache writes at 1.25x
   input (5 minute) and 2x input (1 hour). Keep the table in one module. It is
   labelled an estimate everywhere: a subscription is not billed per token.
+- With Codex there is no proxy: it reports the tokens of each request
+  (`thread/tokenUsage/updated`), recorded the same way. OpenAI's list prices up to
+  272,000 input tokens: Sol 6.2 $2 / $10 / $0.10, Astra 6.3 $8 / $40 / $0.40,
+  Terra 6.1 $1 / $5 / $0.05, Luna 6 $0.10 / $0.50 / $0.01, cache writes at
+  1.25x input.
 - Utility calls (naming a pea, compaction) go through the same proxy with the
   right kind, attributed to the pea they are for.
 
@@ -760,9 +826,14 @@ full of peas: cute, a little playful, never corporate.
 | `EDAMAME_PASSCODE`             | generated           |                                |
 | `EDAMAME_AUTH`                 | `on`                | `off` to disable               |
 | `EDAMAME_CLAUDE_BIN`           | `claude` on PATH    |                                |
-| `EDAMAME_DEFAULT_MODEL`        | `claude-opus-5-6`   |                                |
+| `EDAMAME_CODEX_BIN`            | `codex` on PATH     |                                |
+| `EDAMAME_DEFAULT_MODEL`        | see below           |                                |
 | `EDAMAME_MAX_PEAS`             | 12                  |                                |
 | `EDAMAME_MAX_CONCURRENT_TURNS` | 2                   |                                |
 | `EDAMAME_ROTATE_AT_TOKENS`     | 100000              |                                |
 | `EDAMAME_CONTAINER_RUNTIME`    | auto (podman first) |                                |
 | `EDAMAME_COMPUTER_MEMORY`      | `2g`                |                                |
+
+New peas run on the model chosen in Settings, else `EDAMAME_DEFAULT_MODEL`, else
+`claude-opus-5-6`. Only when Claude is not signed in and Codex is, that last one
+is `gpt-6.2-sol`.

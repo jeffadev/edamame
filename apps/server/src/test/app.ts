@@ -23,13 +23,13 @@ export async function createTestApp(env: Record<string, string> = {}) {
     EDAMAME_DATA_DIR: "/tmp/edamame-test-no-such-dir",
     ...env,
   })
-  const { fake, cli } = createFakeCli()
+  const { fake, clis } = createFakeCli()
   const passcode = TEST_PASSCODE
   const services = createServices({
     db,
     config,
     passcode,
-    clis: { claude: cli },
+    clis,
   })
   const app = createApp(services)
   const events: ServerEvent[] = []

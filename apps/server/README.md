@@ -1,12 +1,13 @@
 # edamame server
 
 Bun + Hono + Drizzle on SQLite. Runs the peas (each turn is one run of the
-signed-in Claude CLI), keeps their memory, routines and usage, looks after the
+signed-in Claude or Codex CLI), keeps their memory, routines and usage, looks after the
 computer they share, and serves the built web app. One process, one port.
 
 ## Needs
 
-- Bun, and a Claude CLI that is signed in for the same user (`claude auth login`).
+- Bun, and a Claude or Codex CLI that is signed in for the same user
+  (`claude auth login`, `codex login`).
 - Rootless Podman, for the peas' computer. Without it chatting still works.
 
 ## Run
@@ -27,22 +28,23 @@ image in the background, which takes a few minutes on a Pi.
 
 Empty values count as unset. Relative paths start at the working directory.
 
-| Var                            | Default                                      |                                                            |
-| ------------------------------ | -------------------------------------------- | ---------------------------------------------------------- |
-| `PORT`                         | 7327                                         |                                                            |
-| `HOST`                         | `127.0.0.1`                                  | `0.0.0.0` listens on the LAN too                           |
-| `EDAMAME_DATA_DIR`             | `<repo>/data`                                | all state: db, uploads, pea folders, passcode, `vault.key` |
-| `EDAMAME_WEB_DIST`             | `<repo>/apps/web/dist`                       | the built web app                                          |
-| `EDAMAME_PASSCODE`             | generated                                    | changing it signs every browser out                        |
-| `EDAMAME_AUTH`                 | `on`                                         | `off` lets anyone in who can reach the port                |
-| `EDAMAME_CLAUDE_BIN`           | `claude` on PATH, else `~/.local/bin/claude` |                                                            |
-| `EDAMAME_DEFAULT_MODEL`        | `claude-opus-5-6`                            | for new peas, until changed in Settings                    |
-| `EDAMAME_MAX_PEAS`             | 12                                           |                                                            |
-| `EDAMAME_MAX_CONCURRENT_TURNS` | 2                                            |                                                            |
-| `EDAMAME_PEA_ANSWER_SECONDS`   | 600                                          | how long a pea waits for another one to answer             |
-| `EDAMAME_ROTATE_AT_TOKENS`     | 100000                                       | context size that triggers a rollover                      |
-| `EDAMAME_CONTAINER_RUNTIME`    | podman, else docker                          | only podman is tested                                      |
-| `EDAMAME_COMPUTER_MEMORY`      | `2g`                                         | used when the container is created                         |
+| Var                            | Default                                      |                                                                                     |
+| ------------------------------ | -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `PORT`                         | 7327                                         |                                                                                     |
+| `HOST`                         | `127.0.0.1`                                  | `0.0.0.0` listens on the LAN too                                                    |
+| `EDAMAME_DATA_DIR`             | `<repo>/data`                                | all state: db, uploads, pea folders, passcode, keys                                 |
+| `EDAMAME_WEB_DIST`             | `<repo>/apps/web/dist`                       | the built web app                                                                   |
+| `EDAMAME_PASSCODE`             | generated                                    | changing it signs every browser out                                                 |
+| `EDAMAME_AUTH`                 | `on`                                         | `off` lets anyone in who can reach the port                                         |
+| `EDAMAME_CLAUDE_BIN`           | `claude` on PATH, else `~/.local/bin/claude` |                                                                                     |
+| `EDAMAME_CODEX_BIN`            | `codex` on PATH, else `~/.local/bin/codex`   |                                                                                     |
+| `EDAMAME_DEFAULT_MODEL`        | `claude-opus-5-6`                            | for new peas, until changed in Settings; `gpt-6.2-sol` when only Codex is signed in |
+| `EDAMAME_MAX_PEAS`             | 12                                           |                                                                                     |
+| `EDAMAME_MAX_CONCURRENT_TURNS` | 2                                            |                                                                                     |
+| `EDAMAME_PEA_ANSWER_SECONDS`   | 600                                          | how long a pea waits for another one to answer                                      |
+| `EDAMAME_ROTATE_AT_TOKENS`     | 100000                                       | context size that triggers a rollover                                               |
+| `EDAMAME_CONTAINER_RUNTIME`    | podman, else docker                          | only podman is tested                                                               |
+| `EDAMAME_COMPUTER_MEMORY`      | `2g`                                         | used when the container is created                                                  |
 
 Two things live outside the data folder, because their tools own them: the
 CLI's session files (`~/.claude/projects/`, a cache that can be lost safely;

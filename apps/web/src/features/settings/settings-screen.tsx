@@ -27,7 +27,7 @@ function save(input: UpdateSettingsInput) {
 
 export function SettingsScreen() {
   const settings = useLive((state) => state.settings)
-  const brains = useBrains()
+  const brains = useBrains(settings?.defaultModel)
   const clis = useLive((state) => state.clis)
   const serverVersion = useLive((state) => state.serverVersion)
   const authRequired = useLive((state) => state.authRequired)

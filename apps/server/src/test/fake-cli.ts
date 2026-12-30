@@ -42,7 +42,7 @@ export function failure(error: string): TurnEvent {
   return { type: "failed", failure: unknownFailure("Fake", error) }
 }
 
-/** A CLI that follows a script and remembers what it was asked. */
+/** Two CLIs that follow one script and remember what they were asked. */
 export function createFakeCli() {
   const turns: ConverseRequest[] = []
   const questions: AskRequest[] = []
@@ -57,7 +57,15 @@ export function createFakeCli() {
     script,
     turns,
     questions,
+    /** Whether the first CLI is signed in. The other one always is. */
+    loggedIn: true,
     answer: '{"name":"Mabel","tagline":"t","personality":"p","hue":90}',
+  }
+  const usable = {
+    installed: true,
+    version: "1.2.3",
+    loggedIn: true,
+    hint: null,
   }
   const cli: Cli = {
     id: "claude",
@@ -68,10 +76,8 @@ export function createFakeCli() {
       Promise.resolve({
         id: "claude",
         label: "Fake",
-        installed: true,
-        version: "1.2.3",
-        loggedIn: true,
-        hint: null,
+        ...usable,
+        loggedIn: fake.loggedIn,
       }),
     forget: () => Promise.resolve(),
     converse(request) {
@@ -83,5 +89,12 @@ export function createFakeCli() {
       return Promise.resolve(fake.answer)
     },
   }
-  return { fake, cli }
+  const other: Cli = {
+    ...cli,
+    id: "codex",
+    label: "Other",
+    smallModel: "gpt-6-luna",
+    health: () => Promise.resolve({ id: "codex", label: "Other", ...usable }),
+  }
+  return { fake, clis: { claude: cli, codex: other } }
 }

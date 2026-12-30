@@ -79,7 +79,7 @@ export function seedPeas(now: number): Pea[] {
       purpose: "Morning briefing: weather, calendar mood, one good story.",
       avatarSeed: "kofi-5",
       hue: 48,
-      model: "claude-haiku-5-5",
+      model: "gpt-6-luna",
       createdAt: now - 25 * DAY,
     }),
     makePea({

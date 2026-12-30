@@ -9,6 +9,8 @@ import { createAuthService } from "./features/auth/service"
 import { createCardsRepository } from "./features/cards/repository"
 import { createCardsService } from "./features/cards/service"
 import { createClaudeCli } from "./features/clis/claude/cli"
+import { createCodexCli } from "./features/clis/codex/cli"
+import { createCodexGateway } from "./features/clis/codex/gateway"
 import { createComputerCommandsRepository } from "./features/computer/repository"
 import { createComputerService } from "./features/computer/service"
 import { createDetailsRepository } from "./features/details/repository"
@@ -77,13 +79,21 @@ export function createServices(options: ServiceOptions): AppDeps {
   const commands = createComputerCommandsRepository(db)
 
   const roster = createRoster(peasRepo, bus)
-  const settings = createSettingsService(db, config, peasRepo)
+  // The CLIs need the usage service, which needs the settings.
+  const settings = createSettingsService(db, config, peasRepo, () =>
+    clis.defaultModel(),
+  )
   const attachments = createAttachmentsService(db, config.dataDir)
   const usage = createUsageService({ db, peas: peasRepo, settings, bus })
   const proxy = createUsageProxy(usage, config.port)
+  const codexGateway = createCodexGateway()
   const clis = createClis(
-    options.clis ?? { claude: createClaudeCli(config, proxy) },
+    options.clis ?? {
+      claude: createClaudeCli(config, proxy),
+      codex: createCodexCli(config, codexGateway, usage),
+    },
   )
+  const auth = createAuthService(db, config.authEnabled, options.passcode)
   const thread = createThreadService({
     repo: threadRepo,
     peas: peasRepo,
@@ -215,7 +225,7 @@ export function createServices(options: ServiceOptions): AppDeps {
     db,
     bus,
     webDist: config.webDist,
-    auth: createAuthService(db, config.authEnabled, options.passcode),
+    auth,
     settings,
     clis,
     roster,
@@ -239,6 +249,7 @@ export function createServices(options: ServiceOptions): AppDeps {
     routines,
     usage,
     proxy,
+    codexGateway,
     computer,
     engine,
   }

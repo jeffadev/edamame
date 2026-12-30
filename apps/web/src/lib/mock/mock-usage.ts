@@ -86,7 +86,7 @@ export function mockUsage(
     byModel: [
       { model: "claude-opus-5-6", totals: totalsFor(tokens * 0.76) },
       { model: "claude-sonnet-5-6", totals: totalsFor(tokens * 0.18) },
-      { model: "claude-haiku-5-5", totals: totalsFor(tokens * 0.06) },
+      { model: "gpt-6-luna", totals: totalsFor(tokens * 0.06) },
     ],
     byKind: KIND_SHARES.map(({ kind, share: part }) => ({
       kind,

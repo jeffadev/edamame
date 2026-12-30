@@ -128,7 +128,7 @@ export function createMockApi(): EdamameApi {
         clis: CLIS.map((cli) => ({
           ...cli,
           installed: true,
-          version: "2.1.358",
+          version: cli.id === "claude" ? "2.1.358" : "0.180.0",
           loggedIn: true,
           hint: null,
         })),

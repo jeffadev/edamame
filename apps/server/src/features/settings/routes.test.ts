@@ -1,6 +1,6 @@
 import { CLI_IDS } from "@edamame/shared/models"
 import { API } from "@edamame/shared/routes"
-import { bootstrapSchema } from "@edamame/shared/settings"
+import { bootstrapSchema, type Settings } from "@edamame/shared/settings"
 import { describe, expect, it } from "bun:test"
 
 import { createTestApp } from "../../test/app"
@@ -14,5 +14,23 @@ describe("bootstrap", () => {
       bootstrap.clis.find(({ label }) => label === "Fake"),
     )
     expect(bootstrap.claude?.loggedIn).toBe(true)
+  })
+
+  it("starts peas on the other CLI only when Claude is signed out", async () => {
+    const t = await createTestApp()
+    async function defaultModel() {
+      return (await t.read<Settings>(API.settings)).defaultModel
+    }
+    expect(await defaultModel()).toBe("claude-opus-5-6")
+    t.fake.loggedIn = false
+    expect(await defaultModel()).toBe("gpt-6.2-sol")
+    await t.call("PATCH", API.settings, { defaultModel: "claude-haiku-5-5" })
+    expect(await defaultModel()).toBe("claude-haiku-5-5")
+  })
+
+  it("follows the environment before it looks at the CLIs", async () => {
+    const t = await createTestApp({ EDAMAME_DEFAULT_MODEL: "gpt-6-luna" })
+    const { defaultModel } = await t.read<Settings>(API.settings)
+    expect(defaultModel).toBe("gpt-6-luna")
   })
 })
