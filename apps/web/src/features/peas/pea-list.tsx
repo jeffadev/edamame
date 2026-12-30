@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { SquarePen } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 
 import { EmptyState } from "@/components/empty-state"
 import { SearchField } from "@/components/search-field"
@@ -15,9 +15,11 @@ import { useSortedPeas } from "./use-sorted-peas"
 interface PeaListProps {
   selectedId: string | undefined
   onSprout: () => void
+  /** Floats in the bottom right corner, over the rows. */
+  corner?: ReactNode
 }
 
-export function PeaList({ selectedId, onSprout }: PeaListProps) {
+export function PeaList({ selectedId, onSprout, corner }: PeaListProps) {
   const { pinned, others, all } = useSortedPeas()
   const [query, setQuery] = useState("")
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -42,7 +44,7 @@ export function PeaList({ selectedId, onSprout }: PeaListProps) {
 
   const isSearching = query.trim() !== ""
   return (
-    <nav aria-label="Peas" className="relative h-full">
+    <nav aria-label="Peas" className="group/list relative h-full">
       <ListToolbar isTitleShown={isTitleHidden}>
         <button
           type="button"
@@ -53,7 +55,13 @@ export function PeaList({ selectedId, onSprout }: PeaListProps) {
           <SquarePen className="size-6" />
         </button>
       </ListToolbar>
-      <div className="h-full scroll-area pt-[calc(var(--safe-top)+3.25rem)] pb-[calc(var(--safe-bottom)+1rem)]">
+      <div
+        className={cn(
+          "h-full scroll-area pt-[calc(var(--safe-top)+3.25rem)] pb-[calc(var(--safe-bottom)+1rem)]",
+          // While something is in the corner, the last row can scroll clear of it.
+          "group-has-[[data-corner]:not(:empty)]/list:pb-[calc(var(--safe-bottom)+4.75rem)]",
+        )}
+      >
         <h1
           ref={titleRef}
           className="px-4 pt-1 text-[34px] leading-tight font-semibold"
@@ -95,6 +103,12 @@ export function PeaList({ selectedId, onSprout }: PeaListProps) {
             )}
           </>
         )}
+      </div>
+      <div
+        data-corner
+        className="absolute right-4 bottom-[calc(var(--safe-bottom)+1rem)] z-10"
+      >
+        {corner}
       </div>
     </nav>
   )

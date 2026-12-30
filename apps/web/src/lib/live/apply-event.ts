@@ -41,6 +41,7 @@ export function applyBootstrap(
     clis: bootstrap.clis,
     serverVersion: bootstrap.serverVersion,
     computer: bootstrap.computer,
+    update: bootstrap.update ?? null,
     peas: Object.fromEntries(bootstrap.peas.map((pea) => [pea.id, pea])),
   }
 }
@@ -89,6 +90,8 @@ export function applyEvent(state: LiveState, event: ServerEvent): LiveState {
     }
     case "computer.status":
       return { ...state, computer: event.computer }
+    case "update.status":
+      return { ...state, update: event.update }
     // Not state: the sync layer refetches (or ignores) these.
     case "hello":
     case "computer.command":

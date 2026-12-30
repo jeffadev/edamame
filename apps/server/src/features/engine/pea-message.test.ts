@@ -67,12 +67,13 @@ describe("a pea asking another", () => {
     expect(prompt).toContain("Senna to Mabel: Tuesday")
   })
 
-  it("lets the other pea text the user only in such a turn", async () => {
+  it("lets the other pea text the user while it answers, but only once", async () => {
     const t = await setup(["Mabel", "Senna"])
     const told: string[] = []
     t.scripts.Mabel = asks(t, "Senna")
     t.scripts.Senna = async function* (request) {
       yield* use(request, "text_user", { text: "Dinner is at 7" }, told)
+      yield* use(request, "text_user", { text: "Or at 8" }, told)
       yield* say("told them")
     }
     await t.talk("Mabel")
@@ -81,10 +82,13 @@ describe("a pea asking another", () => {
       "[communicated with Mabel: ok]",
       "[sent a text: ok]",
       "pea: Dinner is at 7",
+      "[sent a text: error]",
     ])
     expect(senna.unreadCount).toBe(1)
-    await t.talk("Senna")
-    expect(told[1]).toContain("Just write it")
+    expect(told).toEqual([
+      "Sent to the user. Now answer Mabel.",
+      "You have texted them already this turn.",
+    ])
   })
 
   it("does not bother the user for help from there", async () => {

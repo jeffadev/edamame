@@ -6,7 +6,7 @@ import type {
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk"
 
-import type { TurnEvent } from "../../engine/cli"
+import type { CliFacts, TurnEvent } from "../../engine/cli"
 import { explainFailure } from "./failure"
 import { bareToolName, refuseHostTools } from "./tools"
 
@@ -46,11 +46,43 @@ function toolResults(
   )
 }
 
+/** The model stopped for one of these although it had more to say. */
+const CUT_SHORT_REASONS = [
+  "max_tokens",
+  "model_context_window_exceeded",
+  "refusal",
+]
+const COMPLETED = "completed"
+
+/** How the CLI says the turn went. Older ones leave some of it out. */
+function resultFacts(message: SDKResultMessage): CliFacts {
+  const { num_turns, stop_reason, terminal_reason } = message as Partial<
+    Pick<SDKResultMessage, "num_turns" | "stop_reason" | "terminal_reason">
+  >
+  return {
+    ...(num_turns === undefined ? {} : { steps: num_turns }),
+    ...(stop_reason ? { stopReason: stop_reason } : {}),
+    ...(terminal_reason ? { endReason: terminal_reason } : {}),
+    wasCutShort:
+      (terminal_reason ?? COMPLETED) !== COMPLETED ||
+      CUT_SHORT_REASONS.includes(stop_reason ?? ""),
+  }
+}
+
+/** The best name the CLI has for a turn that ended in an error. */
+function resultCode(message: SDKResultMessage) {
+  return message.subtype === "success"
+    ? message.terminal_reason
+    : (message.startup_failure_reason ?? message.subtype)
+}
+
 /**
  * Turns the messages of one turn into the engine's events. Throws when the
  * CLI starts with tools that could touch the host.
  */
-export function createTranslator() {
+export function createTranslator(
+  onFacts: (facts: CliFacts) => void = () => undefined,
+) {
   /** Answers whose text has already come in as a stream. */
   const streamed = new Set<string>()
   let failed = false
@@ -105,6 +137,7 @@ export function createTranslator() {
   }
 
   function result(message: SDKResultMessage): TurnEvent[] {
+    onFacts(resultFacts(message))
     // What the model's own answer said about the failure is more precise.
     if (failed || (message.subtype === "success" && !message.is_error)) {
       return [{ type: "finished" }]
@@ -113,7 +146,15 @@ export function createTranslator() {
       message.subtype === "success"
         ? message.result
         : message.errors.join("; ") || message.subtype
-    return [{ type: "failed", failure: explainFailure(undefined, detail) }]
+    const failure = {
+      ...explainFailure(undefined, detail),
+      code: resultCode(message),
+      httpStatus:
+        message.subtype === "success"
+          ? (message.api_error_status ?? undefined)
+          : undefined,
+    }
+    return [{ type: "failed", failure }]
   }
 
   return function translate(message: SDKMessage): TurnEvent[] {
@@ -129,6 +170,14 @@ export function createTranslator() {
     if (message.type === "system" && message.subtype === "init") {
       refuseHostTools(message.tools)
       return [{ type: "session", sessionId: message.session_id }]
+    }
+    if (message.type === "system" && message.subtype === "api_retry") {
+      const { attempt, error, error_status } = message
+      onFacts({
+        retries: attempt,
+        retryCode: error,
+        ...(error_status === null ? {} : { httpStatus: error_status }),
+      })
     }
     return message.type === "result" ? result(message) : []
   }

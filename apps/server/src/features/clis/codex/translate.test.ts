@@ -106,6 +106,8 @@ describe("translating what Codex reports", () => {
     expect(failure("x", "unauthorized")).toEqual({
       reason: expect.stringContaining("`codex login`") as string,
       worthRetrying: false,
+      code: "unauthorized",
+      detail: "x",
     })
     expect(failure("x", "usageLimitExceeded")?.reason).toContain("usage limit")
     const status = { responseTooManyFailedAttempts: { httpStatusCode: 429 } }
@@ -118,6 +120,12 @@ describe("translating what Codex reports", () => {
     expect(failure("odd", { newKind: { some: "thing" } })).toEqual({
       reason: "Something went wrong: odd",
       worthRetrying: true,
+      code: "newKind",
+      detail: "odd",
+    })
+    expect(failure("x", status)).toMatchObject({
+      code: "responseTooManyFailedAttempts",
+      httpStatus: 429,
     })
     expect(failure("odd", "other")?.worthRetrying).toBe(true)
   })

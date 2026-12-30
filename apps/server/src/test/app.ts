@@ -7,15 +7,38 @@ import { createApp } from "../app"
 import { createDb } from "../db/client"
 import { runMigrations } from "../db/migrate"
 import { loadConfig } from "../env"
-import { createServices } from "../services"
+import type { SharedReport } from "../features/diagnostics/shared-report"
+import type { TelemetrySink } from "../features/diagnostics/sink"
+import { createServices, type ServiceOptions } from "../services"
 import { createFakeCli } from "./fake-cli"
 
 export const TEST_PASSCODE = "open-sesame"
 const WAIT_MS = 3000
 
+/** Keeps the reports that would have left this machine. */
+export function createFakeSink() {
+  const sent: { report: SharedReport; installId: string }[] = []
+  return {
+    sent,
+    send(report: SharedReport, installId: string) {
+      sent.push({ report, installId })
+      return Promise.resolve()
+    },
+  }
+}
+
 // A fresh in-memory database with all migrations applied, per test, and a
 // scripted model. Nothing here starts the computer or a real CLI.
-export async function createTestApp(env: Record<string, string> = {}) {
+export async function createTestApp(
+  env: Record<string, string> = {},
+  sink: TelemetrySink = createFakeSink(),
+  /** By default nobody can tell which edamame runs, so nothing is newer. */
+  updates: ServiceOptions["updates"] = {
+    installed: null,
+    findLatest: null,
+    runUpdate: null,
+  },
+) {
   const db = createDb(":memory:")
   await runMigrations(db)
   const config = loadConfig({
@@ -30,6 +53,8 @@ export async function createTestApp(env: Record<string, string> = {}) {
     config,
     passcode,
     clis,
+    sink,
+    updates,
   })
   const app = createApp(services)
   const events: ServerEvent[] = []
@@ -83,6 +108,12 @@ export async function createTestApp(env: Record<string, string> = {}) {
 
     send: (peaId: string, text: string) =>
       call("POST", API.messages(peaId), { text }),
+
+    /** What went wrong so far, once all of it is written down. */
+    problems: async () => {
+      await services.diagnostics.flush()
+      return await services.diagnostics.list()
+    },
 
     async items(peaId: string): Promise<ThreadItem[]> {
       return (await read<ThreadPage>(API.thread(peaId))).items

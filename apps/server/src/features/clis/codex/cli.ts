@@ -56,6 +56,7 @@ export function createCodexCli(
         signal: request.abort.signal,
         onContextTokens: request.onContextTokens,
         incoming: request.incoming,
+        onFacts: request.onFacts,
       })
     },
 

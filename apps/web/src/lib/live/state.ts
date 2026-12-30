@@ -3,6 +3,7 @@ import type { Pea } from "@edamame/shared/peas"
 import type { Routine } from "@edamame/shared/routines"
 import type { Bootstrap, CliHealth, Settings } from "@edamame/shared/settings"
 import type { ThreadItem } from "@edamame/shared/thread"
+import type { UpdateStatus } from "@edamame/shared/updates"
 
 /** One thread as far as this device has loaded it. */
 export interface ThreadState {
@@ -22,6 +23,8 @@ export interface LiveState {
   serverVersion: string
   peas: Record<string, Pea>
   computer: ComputerStatus | null
+  /** Null until the server says, and for good with one that never does. */
+  update: UpdateStatus | null
   /** Only threads opened on this device since the last reconnect. */
   threads: Record<string, ThreadState>
   /** By pea; missing until that pea's routines are asked for. */
@@ -42,6 +45,7 @@ export const INITIAL_LIVE_STATE: LiveState = {
   serverVersion: "",
   peas: {},
   computer: null,
+  update: null,
   threads: {},
   routines: {},
 }

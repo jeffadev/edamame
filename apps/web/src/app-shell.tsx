@@ -11,6 +11,7 @@ import { PeaList } from "@/features/peas/pea-list"
 import { ScreenPanel } from "@/features/screen/screen-panel"
 import { ScreenSheet } from "@/features/screen/screen-sheet"
 import { SproutSheet } from "@/features/sprout/sprout-sheet"
+import { UpdateNotice } from "@/features/updates/update-notice"
 import { ROOMY_QUERY, useMediaQuery } from "@/hooks/use-media-query"
 import { useScreenView } from "@/lib/screen-view"
 
@@ -37,6 +38,7 @@ export function AppShell() {
         list={
           <PeaList
             selectedId={peaId}
+            corner={<UpdateNotice />}
             onSprout={() => {
               setSprout(({ count }) => ({ isOpen: true, count: count + 1 }))
             }}

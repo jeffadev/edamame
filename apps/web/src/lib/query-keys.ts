@@ -9,5 +9,6 @@ export const QUERY_KEYS = {
   logins: ["logins"] as const,
   cards: ["cards"] as const,
   details: ["details"] as const,
+  problems: ["problems"] as const,
   search: (query: string) => ["search", query] as const,
 }

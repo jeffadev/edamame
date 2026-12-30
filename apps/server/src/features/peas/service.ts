@@ -5,6 +5,7 @@ import type { EventBus } from "../../lib/event-bus"
 import { newId } from "../../lib/ids"
 import { errorMessage } from "../../lib/text"
 import type { AttachmentsService } from "../attachments/service"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { Clis } from "../engine/clis"
 import type { Engine } from "../engine/engine"
 import type { MemoryRepository } from "../memory/repository"
@@ -41,6 +42,7 @@ export interface PeasDeps {
   threadRepo: ThreadRepository
   memories: MemoryRepository
   routines: RoutinesRepository
+  report: ReportProblem
 }
 
 export function createPeasService(deps: PeasDeps) {
@@ -167,6 +169,12 @@ export function createPeasService(deps: PeasDeps) {
       for (const cli of clis.list()) {
         await cli.forget(id).catch((error: unknown) => {
           console.error("Could not delete CLI sessions:", errorMessage(error))
+          deps.report({
+            kind: "internal_error",
+            where: "peas.forget",
+            error,
+            context: { cli: cli.id },
+          })
         })
       }
       for (const childId of children) {

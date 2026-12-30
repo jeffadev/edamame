@@ -1,6 +1,7 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk"
 import { describe, expect, it } from "bun:test"
 
+import type { CliFacts } from "../../engine/cli"
 import { createTranslator } from "./translate"
 
 /** Only the fields that are read; the SDK's types have dozens more. */
@@ -109,6 +110,8 @@ describe("translating the CLI's messages", () => {
         failure: {
           reason: expect.stringContaining("claude auth login") as string,
           worthRetrying: false,
+          code: "authentication_failed",
+          detail: "hey",
         },
       },
       { type: "finished" },
@@ -126,10 +129,44 @@ describe("translating the CLI's messages", () => {
       { failure: { ...failure, reason: "Something went wrong: a; b" } },
     ])
     expect(failed({ subtype: "error_max_turns", errors: [] })).toMatchObject([
-      { failure: { reason: "Something went wrong: error_max_turns" } },
+      {
+        failure: {
+          reason: "Something went wrong: error_max_turns",
+          code: "error_max_turns",
+        },
+      },
     ])
     expect(failed({ subtype: "success", result: "" })).toMatchObject([
       { failure: { reason: "Something went wrong talking to Claude." } },
     ])
+  })
+
+  it("tells how the turn went, also when it was cut short", () => {
+    function told(fields: Record<string, unknown>) {
+      const facts: CliFacts[] = []
+      const read = createTranslator((fact) => facts.push(fact))
+      const retry = { attempt: 2, error: "overloaded", error_status: 529 }
+      read(message({ type: "system", subtype: "api_retry", ...retry }))
+      read(message({ type: "result", subtype: "success", ...fields }))
+      return facts
+    }
+    const retried = { retries: 2, retryCode: "overloaded", httpStatus: 529 }
+    const done = { stop_reason: "end_turn", terminal_reason: "completed" }
+    expect(told({ num_turns: 4, ...done })).toEqual([
+      retried,
+      {
+        steps: 4,
+        stopReason: "end_turn",
+        endReason: "completed",
+        wasCutShort: false,
+      },
+    ])
+    for (const cut of [
+      { stop_reason: "max_tokens" },
+      { ...done, terminal_reason: "max_turns" },
+    ]) {
+      expect(told(cut)).toMatchObject([retried, { wasCutShort: true }])
+    }
+    expect(told({})).toEqual([retried, { wasCutShort: false }])
   })
 })

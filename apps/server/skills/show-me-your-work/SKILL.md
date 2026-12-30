@@ -5,7 +5,7 @@ description: Run a long job they can trust without watching. Use when a job will
 
 They are away while you work. Make it easy to trust the result, and to undo a choice.
 
-Before: settle what done looks like, in one checkable sentence. If a heads-up is worth sending, it is that sentence.
+Before: settle what done looks like, in one checkable sentence. If a heads-up is worth sending, it is that sentence, sent with text_user.
 
 During: keep a log in your folder, one line per decision and not per step: the time, what you chose, why, and where the proof is (a link, a file, a screenshot). Work in pieces that each end in something you can check, and check each before the next. After an interruption, read the log before you go on. Never put a password or code in it.
 

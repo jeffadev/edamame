@@ -1,146 +1,61 @@
-export type BubbleEvent =
-  { type: "open" } | { type: "text"; text: string } | { type: "close" }
-
-/** On a line of its own, this starts the pea's next message. */
-export const NEXT_MARKER = "[[next]]"
-
 const FENCE_PATTERN = /^\s*(`{3,}|~{3,})(.*)$/
+const LIST_ITEM_PATTERN = /^\s*(?:[-*+]|\d{1,9}[.)])\s+\S/
+/** Text that belongs to the list item above it. */
+const INDENTED_PATTERN = /^(?: {2,}|\t)\s*\S/
 
-/** Whether a line, as far as it has come, may still be just the marker. */
-function mayBeMarker(line: string) {
-  const text = line.trimStart()
-  return (
-    NEXT_MARKER.startsWith(text) ||
-    (text.startsWith(NEXT_MARKER) &&
-      text.slice(NEXT_MARKER.length).trim() === "")
-  )
+/** Without the indent all of its lines share, which would make it code. */
+function outdent(lines: string[]) {
+  const indents = lines
+    .filter((line) => line.trim() !== "")
+    .map((line) => line.length - line.trimStart().length)
+  const shared = Math.min(...indents)
+  return shared > 0 ? lines.map((line) => line.slice(shared)) : lines
 }
 
 /**
- * Turns a stream of assistant text into bubbles. One reply is one bubble,
- * paragraphs and all: only a line that is exactly the marker starts another
- * (never inside a fenced code block). Whitespace is held back until we know
- * something follows it, so a bubble never starts or ends with blank lines,
- * and the start of a line is held back while it could still be the marker.
+ * Turns what a pea wrote into the texts it is sent as: one paragraph each,
+ * so a blank line starts the next message. Two things stay whole: a fenced
+ * code block, and a list with blank lines between its items.
  */
-export class BubbleSplitter {
-  private open = false
-  private held = ""
-  private line = ""
-  /** The line so far, while nothing of it has been let through. */
-  private pending: string | null = ""
-  private fence: string | null = null
-  private events: BubbleEvent[] = []
-  private text = ""
+export function splitMessages(text: string): string[] {
+  const messages: string[] = []
+  let lines: string[] = []
+  let fence: string | null = null
+  let blanks = 0
+  let inList = false
 
-  push(delta: string): BubbleEvent[] {
-    for (const char of delta) {
-      if (char === "\n") {
-        this.endLine()
-      } else if (char !== "\r") {
-        this.addToLine(char)
-      }
+  function endMessage() {
+    if (lines.length > 0) {
+      messages.push(outdent(lines).join("\n").trimEnd())
     }
-    return this.take()
+    lines = []
   }
 
-  /** The text block is over: closes the last bubble. */
-  end(): BubbleEvent[] {
-    this.releasePending()
-    this.close()
-    this.line = ""
-    this.pending = ""
-    this.fence = null
-    return this.take()
-  }
-
-  private take() {
-    this.flush()
-    const { events } = this
-    this.events = []
-    return events
-  }
-
-  private flush() {
-    if (this.text) {
-      this.events.push({ type: "text", text: this.text })
-      this.text = ""
-    }
-  }
-
-  private close() {
-    if (this.open) {
-      this.flush()
-      this.events.push({ type: "close" })
-    }
-    this.open = false
-    this.held = ""
-  }
-
-  private addToLine(char: string) {
-    this.line += char
-    if (this.pending === null) {
-      this.emit(char)
-    } else if (this.fence === null && mayBeMarker(this.pending + char)) {
-      this.pending += char
-    } else {
-      this.pending += char
-      this.releasePending()
-    }
-  }
-
-  /** The line is not the marker after all: let it through. */
-  private releasePending() {
-    const pending = this.pending ?? ""
-    this.pending = null
-    if (pending.trim() === NEXT_MARKER && this.fence === null) {
-      return
-    }
-    for (const char of pending) {
-      this.emit(char)
-    }
-  }
-
-  private emit(char: string) {
-    if (char === " " || char === "\t") {
-      this.held += char
-      return
-    }
-    if (!this.open) {
-      this.open = true
-      this.held = this.held.replaceAll("\n", "")
-      this.events.push({ type: "open" })
-    }
-    this.text += this.held + char
-    this.held = ""
-  }
-
-  private endLine() {
-    const line = this.line
-    const isMarker = this.fence === null && line.trim() === NEXT_MARKER
-    this.line = ""
-    if (isMarker) {
-      this.pending = ""
-      this.close()
-      return
-    }
-    if (this.fence !== null || line.trim() !== "") {
-      this.releasePending()
-    }
-    this.pending = ""
-    this.trackFence(line)
-    this.held += "\n"
-  }
-
-  private trackFence(line: string) {
+  for (const line of text.replaceAll("\r", "").split("\n")) {
     const [, marks, rest] = FENCE_PATTERN.exec(line) ?? []
-    if (marks === undefined) {
-      return
+    if (fence !== null) {
+      lines.push(line)
+      if (marks?.startsWith(fence) && rest?.trim() === "") {
+        fence = null
+      }
+      continue
     }
-    if (this.fence === null) {
-      this.fence = marks
-    } else if (marks.startsWith(this.fence) && rest?.trim() === "") {
-      this.fence = null
+    if (line.trim() === "") {
+      blanks += 1
+      continue
     }
+    const isListLine: boolean =
+      LIST_ITEM_PATTERN.test(line) || (inList && INDENTED_PATTERN.test(line))
+    if (blanks > 0 && inList && isListLine) {
+      lines.push("")
+    } else if (blanks > 0) {
+      endMessage()
+    }
+    blanks = 0
+    lines.push(line)
+    fence = marks ?? null
+    inList = isListLine && fence === null
   }
+  endMessage()
+  return messages
 }

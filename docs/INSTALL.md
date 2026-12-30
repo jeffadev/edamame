@@ -145,6 +145,19 @@ edamame makes one with 4 GB of memory if there is none. The peas' files and the
 browser's sign-ins are in there: `podman machine rm` and `podman machine reset`
 delete them.
 
+## Updates
+
+`edamame update` gets the newest release and restarts edamame. Data is never
+touched; a pea that is busy is cut off.
+
+The app says when there is one: a button appears at the bottom of the list of
+peas. On Linux the user can install the release from there. On a Mac, and when
+edamame was built from a clone, it shows the command to run instead.
+
+To know, edamame asks GitHub for the latest release a few times a day. The
+request carries nothing about the install. `EDAMAME_UPDATE_CHECK=off` in the
+[settings](#settings) stops it, and with it the button.
+
 ## Without Tailscale
 
 **On the home network.** Add `-s -- --lan` after `bash` in the install command.
@@ -164,6 +177,9 @@ Put one `NAME=value` per line in `~/.local/share/edamame/edamame.env`, then run
 - After changing `HOST` or `PORT`, run the install command again, so that
   Tailscale follows.
 - After changing `EDAMAME_COMPUTER_MEMORY`, run `edamame fresh-desktop`.
+- Problem reports are only sent after the user turns them on in the app.
+  `EDAMAME_TELEMETRY=off` rules them out altogether. `EDAMAME_TELEMETRY_KEY` and
+  `EDAMAME_TELEMETRY_HOST` send them to a PostHog project of your own.
 
 ## Troubleshooting
 
@@ -180,4 +196,5 @@ Start with `edamame doctor`, then `edamame logs`.
 | **... and it mentions cgroups, memory or cpu**       | `podman info --format '{{.Host.CgroupControllers}}'` must list `cpu`, `memory` and `pids`. On Raspberry Pi OS, add `cgroup_enable=memory` to the end of the line in `/boot/firmware/cmdline.txt` and reboot. |
 | **... and it mentions `subuid`**                     | `sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 $USER`, then `podman system migrate`.                                                                                                  |
 | **... and it mentions the Podman machine**           | On a Mac: `podman machine start`. If that fails, `~/.local/share/edamame/logs/podman-machine.log` may say why.                                                                                               |
+| **A pea stops halfway, or something else breaks**    | **Settings → Recent problems** in the app lists what went wrong, with details for a bug report.                                                                                                              |
 | **The desktop is broken**                            | `edamame fresh-desktop` builds it again. The peas' files and sign-ins stay. Programs they installed go.                                                                                                      |

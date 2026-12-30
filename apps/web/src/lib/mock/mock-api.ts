@@ -11,6 +11,7 @@ import { detailsHandlers } from "./mock-details"
 import { loginHandlers } from "./mock-logins"
 import { memoryAndRoutineHandlers } from "./mock-memory-routines"
 import { mockScreen } from "./mock-screen"
+import { updateHandlers } from "./mock-update"
 import { mockUsage } from "./mock-usage"
 import { helloFrom, replyTo } from "./scripts"
 import { makePea } from "./seed-peas"
@@ -105,6 +106,7 @@ export function createMockApi(): EdamameApi {
     ...cardHandlers(world, turns, respond),
     ...detailsHandlers(world, respond),
     ...memoryAndRoutineHandlers(world, turns, respond),
+    ...updateHandlers(world, respond),
     authState: () => respond(auth),
     login: ({ passcode }) =>
       respond(() => {
@@ -133,6 +135,7 @@ export function createMockApi(): EdamameApi {
           hint: null,
         })),
         serverVersion: "demo",
+        update: world.update,
       })),
     settings: () => respond(() => world.settings),
     updateSettings: (input) =>
@@ -238,6 +241,13 @@ export function createMockApi(): EdamameApi {
 
     usage: (period, peaId) =>
       respond(() => mockUsage([...world.peas.values()], period, peaId)),
+    problems: () => respond(() => world.problems),
+    clearProblems: () =>
+      respond(() => {
+        world.problems = []
+      }),
+    // The demo has no server to keep it.
+    reportProblem: () => Promise.resolve(),
     computer: () => respond(() => world.computer),
     restartComputer: () =>
       respond(() => {

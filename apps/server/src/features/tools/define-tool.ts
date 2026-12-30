@@ -1,10 +1,12 @@
 import { z } from "zod"
 
+import { AppError } from "../../lib/errors"
 import { errorMessage } from "../../lib/text"
 import type { AttachmentsService } from "../attachments/service"
 import type { CardsService } from "../cards/service"
 import type { ComputerService } from "../computer/service"
 import type { DetailsService } from "../details/service"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { CliTool, ToolContent } from "../engine/cli"
 import type { Engine } from "../engine/engine"
 import type { LoginsService } from "../logins/service"
@@ -34,6 +36,7 @@ export interface ToolDeps {
   thread: ThreadService
   threadRepo: ThreadRepository
   usage: UsageService
+  report: ReportProblem
 }
 
 /** A tool whose failures reach the pea as readable text. */
@@ -61,7 +64,14 @@ export function defineTool<Shape extends z.ZodRawShape>(
         return { content, isError: false }
       } catch (error) {
         const text = errorMessage(error)
-        return { content: [{ type: "text", text }], isError: true }
+        const failed = {
+          content: [{ type: "text" as const, text }],
+          isError: true,
+        }
+        // Those two are answers. Anything else is a bug worth knowing about.
+        return error instanceof AppError || error instanceof z.ZodError
+          ? failed
+          : { ...failed, crash: error }
       }
     },
   }

@@ -4,6 +4,7 @@ import { savedDetailsSchema } from "@edamame/shared/details"
 import { savedLoginSchema } from "@edamame/shared/logins"
 import { memoryOverviewSchema, memorySchema } from "@edamame/shared/memories"
 import { peaSchema } from "@edamame/shared/peas"
+import { problemSchema } from "@edamame/shared/problems"
 import { API } from "@edamame/shared/routes"
 import { routineSchema } from "@edamame/shared/routines"
 import {
@@ -18,6 +19,7 @@ import {
   threadItemSchema,
   threadPageSchema,
 } from "@edamame/shared/thread"
+import { updateStatusSchema } from "@edamame/shared/updates"
 import { usageSummarySchema } from "@edamame/shared/usage"
 import { z } from "zod"
 
@@ -130,6 +132,14 @@ export const httpApi: EdamameApi = {
 
   usage: (period, peaId) =>
     request(usageSummarySchema, API.usage, { query: { period, peaId } }),
+
+  problems: () => request(z.array(problemSchema), API.problems),
+  clearProblems: () => requestVoid(API.problems, { method: "DELETE" }),
+  reportProblem: (body) => requestVoid(API.problems, { method: "POST", body }),
+
+  update: () => request(updateStatusSchema, API.update),
+  installUpdate: () =>
+    request(updateStatusSchema, API.updateInstall, { method: "POST" }),
 
   computer: () => request(computerStatusSchema, API.computer),
   loadScreen: async () => (await import("./novnc-screen")).openNovncScreen,

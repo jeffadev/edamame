@@ -3,6 +3,7 @@ import type { ServerEvent } from "@edamame/shared/events"
 import type { Pea } from "@edamame/shared/peas"
 import { DEFAULT_USER_NAME, type Settings } from "@edamame/shared/settings"
 import type { Attachment, ThreadItem } from "@edamame/shared/thread"
+import type { UpdateStatus } from "@edamame/shared/updates"
 
 import { ApiError } from "@/lib/api/api-error"
 import type { EventHandlers } from "@/lib/api/types"
@@ -13,16 +14,22 @@ import { seedDetails } from "./seed-details"
 import { seedComputer, seedMemories, seedRoutines } from "./seed-extras"
 import { seedLogins } from "./seed-logins"
 import { seedPeas } from "./seed-peas"
+import { seedProblems } from "./seed-problems"
 import { seedThreads } from "./seed-threads"
+import { seedUpdate } from "./seed-update"
 
 const NOT_FOUND = 404
 
 /**
- * Open the demo with `?welcome` to see what a new user sees first, or with
- * `?no-logins` for an empty keychain.
+ * Open the demo with `?welcome` to see what a new user sees first, with
+ * `?no-logins` for an empty keychain, or with `?update` for a newer release.
  */
+function asked(flag: "welcome" | "no-logins" | "update") {
+  return new URLSearchParams(window.location.search).get(flag)
+}
+
 function isAsked(flag: "welcome" | "no-logins") {
-  return new URLSearchParams(window.location.search).has(flag)
+  return asked(flag) !== null
 }
 
 export function notFound(thing: string) {
@@ -40,6 +47,8 @@ export class MockWorld {
   cards
   details
   computer
+  problems
+  update
   /** What the live screen shows. */
   picture = signInPicture()
   settings: Settings = {
@@ -47,6 +56,8 @@ export class MockWorld {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     defaultModel: "claude-opus-5-6",
     maxPeas: 12,
+    shareDiagnostics: false,
+    canShareDiagnostics: true,
   }
   private readonly listeners = new Set<EventHandlers>()
 
@@ -64,6 +75,8 @@ export class MockWorld {
     this.cards = isAsked("no-logins") ? [] : seedCards(now)
     this.details = isAsked("no-logins") ? [] : seedDetails(now)
     this.computer = seedComputer(now)
+    this.problems = seedProblems(now)
+    this.update = seedUpdate(asked("update"), now)
   }
 
   subscribe(handlers: EventHandlers) {
@@ -88,6 +101,12 @@ export class MockWorld {
     this.computer = { ...this.computer, ...patch }
     this.emit({ type: "computer.status", computer: this.computer })
     return this.computer
+  }
+
+  setUpdate(patch: Partial<UpdateStatus>) {
+    this.update = { ...this.update, ...patch }
+    this.emit({ type: "update.status", update: this.update })
+    return this.update
   }
 
   getPea(peaId: string) {

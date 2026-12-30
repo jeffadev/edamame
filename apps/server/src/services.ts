@@ -1,8 +1,9 @@
 import type { CliId } from "@edamame/shared/models"
 
+import packageJson from "../package.json"
 import type { Db } from "./db/client"
 import type { AppDeps } from "./deps"
-import type { Config } from "./env"
+import { type Config, REPO_ROOT } from "./env"
 import { createApprovals } from "./features/approvals/service"
 import { createAttachmentsService } from "./features/attachments/service"
 import { createAuthService } from "./features/auth/service"
@@ -15,6 +16,10 @@ import { createComputerCommandsRepository } from "./features/computer/repository
 import { createComputerService } from "./features/computer/service"
 import { createDetailsRepository } from "./features/details/repository"
 import { createDetailsService } from "./features/details/service"
+import { createPostHogSink } from "./features/diagnostics/posthog-sink"
+import { createProblemsRepository } from "./features/diagnostics/repository"
+import { createDiagnosticsService } from "./features/diagnostics/service"
+import type { TelemetrySink } from "./features/diagnostics/sink"
 import type { Cli, CliTool } from "./features/engine/cli"
 import { createClis } from "./features/engine/clis"
 import { createEngine } from "./features/engine/engine"
@@ -50,9 +55,17 @@ import { createHelpTools } from "./features/tools/help"
 import { createLoginTools } from "./features/tools/login"
 import { createMemoryTools } from "./features/tools/memory"
 import { createPeerTools } from "./features/tools/peers"
+import { reportCrashes } from "./features/tools/report-crashes"
 import { createRoutineTools } from "./features/tools/routines"
 import { createScreenTools } from "./features/tools/screen"
 import { createSkillTools } from "./features/tools/skills"
+import { createInstaller } from "./features/updates/installer"
+import { createReleaseLookup } from "./features/updates/lookup"
+import {
+  createUpdateService,
+  type UpdateDeps,
+} from "./features/updates/service"
+import { installedVersion } from "./features/updates/version"
 import { createUsageProxy } from "./features/usage/proxy"
 import { createUsageService } from "./features/usage/service"
 import { createEventBus } from "./lib/event-bus"
@@ -63,6 +76,10 @@ export interface ServiceOptions {
   passcode: string
   /** Tests bring their own model. */
   clis?: Record<CliId, Cli>
+  /** Tests bring their own place for shared reports. */
+  sink?: TelemetrySink
+  /** Tests bring their own releases, and nothing that installs one. */
+  updates?: Pick<UpdateDeps, "installed" | "findLatest" | "runUpdate">
 }
 
 /** Builds every service once and wires them together. */
@@ -83,8 +100,41 @@ export function createServices(options: ServiceOptions): AppDeps {
   const settings = createSettingsService(db, config, peasRepo, () =>
     clis.defaultModel(),
   )
+  const { telemetry } = config
+  const diagnostics = createDiagnosticsService({
+    repo: createProblemsRepository(db),
+    settings,
+    sink: telemetry && (options.sink ?? createPostHogSink(telemetry)),
+    cliVersion: async (id) => (await clis.get(id).health()).version,
+    machine: {
+      edamame: packageJson.version,
+      bun: Bun.version,
+      platform: process.platform,
+      arch: process.arch,
+      root: REPO_ROOT,
+    },
+  })
+  const { report } = diagnostics
+  const updates = createUpdateService({
+    ...(options.updates ?? {
+      installed: installedVersion(REPO_ROOT),
+      findLatest:
+        config.releaseRepo === null
+          ? null
+          : createReleaseLookup(config.releaseRepo),
+      runUpdate: createInstaller(config, REPO_ROOT),
+    }),
+    bus,
+    report,
+  })
   const attachments = createAttachmentsService(db, config.dataDir)
-  const usage = createUsageService({ db, peas: peasRepo, settings, bus })
+  const usage = createUsageService({
+    db,
+    peas: peasRepo,
+    settings,
+    bus,
+    report,
+  })
   const proxy = createUsageProxy(usage, config.port)
   const codexGateway = createCodexGateway()
   const clis = createClis(
@@ -107,7 +157,7 @@ export function createServices(options: ServiceOptions): AppDeps {
     bus,
     rotateAtTokens,
   })
-  const computer = createComputerService({ config, commands, bus })
+  const computer = createComputerService({ config, commands, bus, report })
   bus.subscribe((event) => {
     if (event.type === "pea.deleted") {
       computer.forgetPea(event.peaId)
@@ -128,7 +178,7 @@ export function createServices(options: ServiceOptions): AppDeps {
 
   // Tools reach services that need the engine, so they are looked up late.
   function buildTools(context: ToolContext): CliTool[] {
-    return [
+    const tools = [
       ...createComputerTools(context, toolDeps),
       ...createBrowserTools(context, toolDeps),
       ...createScreenTools(context, toolDeps),
@@ -143,6 +193,7 @@ export function createServices(options: ServiceOptions): AppDeps {
       ...createFamilyTools(context, toolDeps),
       ...createPeerTools(context, toolDeps),
     ]
+    return reportCrashes(tools, context, report)
   }
 
   const engine = createEngine({
@@ -164,6 +215,7 @@ export function createServices(options: ServiceOptions): AppDeps {
       onTurnEnd: (peaId, turnId) => {
         computer.releaseScreen(peaId, turnId)
       },
+      report,
     }),
     rollover: createRollover({
       clis,
@@ -173,6 +225,7 @@ export function createServices(options: ServiceOptions): AppDeps {
       memories,
       memory,
       settings,
+      report,
     }),
     roster,
     thread,
@@ -180,6 +233,7 @@ export function createServices(options: ServiceOptions): AppDeps {
     maxConcurrentTurns,
     rotateAtTokens,
     peaAnswerMs,
+    report,
   })
   const routines = createRoutinesService({
     repo: routinesRepo,
@@ -188,13 +242,14 @@ export function createServices(options: ServiceOptions): AppDeps {
     engine,
     settings,
     bus,
+    report,
   })
   const peas = createPeasService({
     repo: peasRepo,
     roster,
     bus,
     settings,
-    inventIdentity: createNaming(clis),
+    inventIdentity: createNaming(clis, report),
     engine,
     clis,
     thread,
@@ -202,6 +257,7 @@ export function createServices(options: ServiceOptions): AppDeps {
     threadRepo,
     memories,
     routines: routinesRepo,
+    report,
   })
   const toolDeps: ToolDeps = {
     engine,
@@ -219,6 +275,7 @@ export function createServices(options: ServiceOptions): AppDeps {
     thread,
     threadRepo,
     usage,
+    report,
   }
 
   return {
@@ -248,6 +305,8 @@ export function createServices(options: ServiceOptions): AppDeps {
     memory,
     routines,
     usage,
+    diagnostics,
+    updates,
     proxy,
     codexGateway,
     computer,

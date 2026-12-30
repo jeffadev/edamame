@@ -3,6 +3,7 @@ import { z } from "zod"
 import { cliIdSchema, modelInfoSchema, peaModelSchema } from "./models.ts"
 import { peaSchema } from "./peas.ts"
 import { computerStatusSchema } from "./computer.ts"
+import { updateStatusSchema } from "./updates.ts"
 
 /** The name until the user gives theirs: the web app asks while it is this. */
 export const DEFAULT_USER_NAME = "friend"
@@ -16,6 +17,10 @@ export const settingsSchema = z.object({
   /** Model for newly sprouted peas. */
   defaultModel: peaModelSchema,
   maxPeas: z.number().int(),
+  /** Whether reports of problems are sent to the people who make edamame. */
+  shareDiagnostics: z.boolean().default(false),
+  /** False when this install has nowhere to send them, or it is turned off. */
+  canShareDiagnostics: z.boolean().default(false),
 })
 export type Settings = z.infer<typeof settingsSchema>
 
@@ -23,6 +28,7 @@ export const updateSettingsInputSchema = z.object({
   userName: z.string().trim().min(1).max(USER_NAME_MAX).optional(),
   timezone: z.string().min(1).max(64).optional(),
   defaultModel: peaModelSchema.optional(),
+  shareDiagnostics: z.boolean().optional(),
 })
 export type UpdateSettingsInput = z.infer<typeof updateSettingsInputSchema>
 
@@ -54,6 +60,8 @@ export const bootstrapSchema = z.object({
    */
   claude: cliHealthSchema.optional(),
   serverVersion: z.string(),
+  /** Missing from servers that do not look for releases yet. */
+  update: updateStatusSchema.optional(),
 })
 export type Bootstrap = z.infer<typeof bootstrapSchema>
 

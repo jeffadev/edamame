@@ -5,6 +5,12 @@ export interface Failure {
   reason: string
   /** Whether a fresh context might fix it. False when the CLI itself is out. */
   worthRetrying: boolean
+  /** The CLI's own name for it, and what it said. For the record only. */
+  code?: string | undefined
+  httpStatus?: number | undefined
+  detail?: string
+  /** Bound to happen now and then, such as after an update. */
+  isExpected?: boolean
 }
 
 const DETAIL_LENGTH = 200

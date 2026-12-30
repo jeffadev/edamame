@@ -9,6 +9,7 @@ import { defineTool, type ToolDeps } from "./define-tool"
 /** Long enough for a brief. More belongs in a file in /shared. */
 const MESSAGE_MAX = 4000
 const TEXT_MAX = 2000
+const TEXTS_WHILE_WORKING = 3
 
 /** A pea that answers another pea has nobody there to ask. */
 export function assertUserIsThere({ askedBy }: Pick<ToolContext, "askedBy">) {
@@ -23,8 +24,9 @@ export function assertUserIsThere({ askedBy }: Pick<ToolContext, "askedBy">) {
 export function createPeerTools(ctx: ToolContext, deps: ToolDeps) {
   const { pea, turnId, askedBy } = ctx
   const { engine, roster, thread } = deps
-  /** One text per turn: more would be a second conversation. */
-  let texted = false
+  /** While answering a pea, one: more would be a second conversation. */
+  const most = askedBy === null ? TEXTS_WHILE_WORKING : 1
+  let texted = 0
   return [
     defineTool(
       PEA_MESSAGE_TOOL,
@@ -38,24 +40,23 @@ export function createPeerTools(ctx: ToolContext, deps: ToolDeps) {
         return await engine.askPea({ asker: pea, turnId }, other, message)
       },
     ),
-    // Offered in every turn, although it only works in some: a list of tools
-    // that changes would throw away the prompt cache of the whole session.
     defineTool(
       "text_user",
-      "Text the user in your own thread while you are answering another pea. Only when that pea's message says the user should hear something from you. In any other turn, just reply.",
+      "Text the user right now, in the middle of your work. Only for a one-line heads-up before a job that will clearly take minutes, or a quick answer to something they texted meanwhile. What you write after your last tool call is sent anyway, so never use this for the reply itself, and never to say what you are doing. While you are answering another pea: only when that pea's message says the user should hear something from you.",
       { text: z.string().trim().min(1).max(TEXT_MAX) },
       async ({ text }) => {
-        if (askedBy === null) {
+        if (texted >= most) {
           throw new BadRequestError(
-            "The user gets your reply in this turn anyway. Just write it.",
+            askedBy === null
+              ? "That is enough texts for now. Put the rest in your reply."
+              : "You have texted them already this turn.",
           )
         }
-        if (texted) {
-          throw new BadRequestError("You have texted them already this turn.")
-        }
-        texted = true
+        texted += 1
         await thread.addPeaMessage(pea.id, turnId, text)
-        return `Sent to the user. Now answer ${askedBy}.`
+        return askedBy === null
+          ? "Sent. Carry on."
+          : `Sent to the user. Now answer ${askedBy}.`
       },
     ),
   ]

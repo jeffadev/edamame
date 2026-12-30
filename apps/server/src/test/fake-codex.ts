@@ -4,7 +4,7 @@ import { join } from "node:path"
 /**
  * What stands in for `codex app-server`. Its answer to a turn is decided by
  * the prompt: "tool" calls the tool `look`, "shell" uses a tool of its own,
- * "wait" never ends, anything else is repeated. Asked to resume, it begins
+ * "wait" never ends, "crash" retries once and then dies, anything else is repeated. Asked to resume, it begins
  * with the usage of an earlier turn, like the real one.
  */
 const APP_SERVER = `
@@ -27,6 +27,10 @@ function begin(prompt) {
     send({ id: "ask", method: "item/tool/call", params: { callId: CALL.id, tool: CALL.tool, arguments: CALL.arguments } })
   } else if (prompt === "shell") {
     item("started", { type: "commandExecution", id: "c" })
+  } else if (prompt === "crash") {
+    note("error", { error: { message: "busy", codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: 502 } } }, willRetry: true })
+    console.error("out of memory")
+    setTimeout(() => process.exit(3), 50)
   } else if (prompt !== "wait") {
     finish(prompt)
   }

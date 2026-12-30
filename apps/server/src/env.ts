@@ -5,7 +5,17 @@ import { peaModelSchema } from "@edamame/shared/models"
 import { DEFAULT_SERVER_PORT } from "@edamame/shared/routes"
 import { z } from "zod"
 
+/**
+ * The PostHog project that releases of edamame may send problem reports to.
+ * Empty: there is none, and nothing can be sent. A project key can only add
+ * events, so it is no secret.
+ */
+export const RELEASE_TELEMETRY_KEY = ""
+
 export const REPO_ROOT = resolve(import.meta.dir, "../../..")
+
+/** Where releases of edamame come from. deploy/install.sh names it too. */
+export const RELEASE_REPO = "jeffadev/edamame"
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(DEFAULT_SERVER_PORT),
@@ -26,6 +36,19 @@ const envSchema = z.object({
     .string()
     .regex(/^\d+[kmg]$/i)
     .default("2g"),
+  /** `off` keeps reports in, whatever the setting says. */
+  EDAMAME_TELEMETRY: z.enum(["on", "off"]).default("on"),
+  EDAMAME_TELEMETRY_KEY: z.string().default(RELEASE_TELEMETRY_KEY),
+  EDAMAME_TELEMETRY_HOST: z
+    .url({ protocol: /^https?$/ })
+    .default("https://us.i.posthog.com"),
+  /** `off`: never asks GitHub whether there is a newer release. */
+  EDAMAME_UPDATE_CHECK: z.enum(["on", "off"]).default("on"),
+  /** Like for deploy/install.sh: another repository's releases. */
+  EDAMAME_REPO: z
+    .string()
+    .regex(/^[\w.-]+\/[\w.-]+$/)
+    .default(RELEASE_REPO),
   /** Set by systemd for the processes of a unit. */
   INVOCATION_ID: z.string().optional(),
 })
@@ -48,6 +71,10 @@ export interface Config {
   rotateAtTokens: number
   containerRuntime: "podman" | "docker" | undefined
   computerMemory: string
+  /** Where problem reports go once the user shares them. Null: nowhere. */
+  telemetry: { key: string; host: string } | null
+  /** The repository to ask for newer releases. Null: nobody asks. */
+  releaseRepo: string | null
   /** Running as a systemd unit: what we spawn dies with our restarts. */
   isSystemdService: boolean
 }
@@ -79,6 +106,11 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
     rotateAtTokens: env.EDAMAME_ROTATE_AT_TOKENS,
     containerRuntime: env.EDAMAME_CONTAINER_RUNTIME,
     computerMemory: env.EDAMAME_COMPUTER_MEMORY.toLowerCase(),
+    telemetry:
+      env.EDAMAME_TELEMETRY === "on" && env.EDAMAME_TELEMETRY_KEY !== ""
+        ? { key: env.EDAMAME_TELEMETRY_KEY, host: env.EDAMAME_TELEMETRY_HOST }
+        : null,
+    releaseRepo: env.EDAMAME_UPDATE_CHECK === "on" ? env.EDAMAME_REPO : null,
     isSystemdService: env.INVOCATION_ID !== undefined,
   }
 }

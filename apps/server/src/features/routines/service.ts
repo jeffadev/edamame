@@ -9,6 +9,7 @@ import { BadRequestError, NotFoundError } from "../../lib/errors"
 import type { EventBus } from "../../lib/event-bus"
 import { newId } from "../../lib/ids"
 import { errorMessage } from "../../lib/text"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { Engine } from "../engine/engine"
 import type { Roster } from "../peas/roster"
 import type { SettingsService } from "../settings/service"
@@ -26,6 +27,7 @@ export interface RoutinesDeps {
   engine: Engine
   settings: SettingsService
   bus: EventBus
+  report: ReportProblem
 }
 
 function assertSchedule(schedule: RoutineSchedule) {
@@ -36,7 +38,7 @@ function assertSchedule(schedule: RoutineSchedule) {
 }
 
 export function createRoutinesService(deps: RoutinesDeps) {
-  const { repo, roster, thread, engine, settings, bus } = deps
+  const { repo, roster, thread, engine, settings, bus, report } = deps
   /** Routines whose turn is waiting or running: they do not pile up. */
   const inFlight = new Set<string>()
   let timer: ReturnType<typeof setInterval> | undefined
@@ -182,6 +184,8 @@ export function createRoutinesService(deps: RoutinesDeps) {
         tick()
           .catch((error: unknown) => {
             console.error("Scheduler:", errorMessage(error))
+            const where = "routines.scheduler"
+            report({ kind: "internal_error", where, error })
           })
           .finally(() => {
             ticking = false

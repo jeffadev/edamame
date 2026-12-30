@@ -11,7 +11,7 @@ import type { AppDeps } from "../../deps"
 import { validate } from "../../lib/validate"
 
 export function createSettingsRoutes(deps: AppDeps) {
-  const { settings, roster, computer, clis } = deps
+  const { settings, roster, computer, clis, updates } = deps
   return new Hono()
     .get(API.settings, async (c) => c.json(await settings.get()))
     .patch(
@@ -29,6 +29,7 @@ export function createSettingsRoutes(deps: AppDeps) {
         // Pages from before `clis` stay open and refuse a bootstrap without it.
         claude: await clis.get("claude").health(),
         serverVersion: packageJson.version,
+        update: updates.status(),
       }
       return c.json(bootstrap)
     })

@@ -56,6 +56,14 @@ export const API = {
 
   usage: "/api/usage", // GET ?period=&peaId= -> UsageSummary
 
+  // What went wrong. GET -> Problem[] (newest first), DELETE -> 204 (all of
+  // them), POST WebProblemInput -> 204 (something broke in the web app).
+  problems: "/api/problems",
+
+  update: "/api/update", // GET -> UpdateStatus
+  // POST -> UpdateStatus ("installing"). The server restarts once it is in.
+  updateInstall: "/api/update/install",
+
   computer: "/api/computer", // GET -> ComputerStatus
   computerCommands: "/api/computer/commands", // GET ?peaId=&limit= -> ComputerCommand[] (newest first)
   computerRestart: "/api/computer/restart", // POST -> ComputerStatus

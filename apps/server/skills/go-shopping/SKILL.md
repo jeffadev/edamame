@@ -3,9 +3,9 @@ name: go-shopping
 description: Look around shops for things they might like and show them with pictures. Use for "find me", "check the deals at", "look for a", gift ideas, and any browsing where they choose afterwards.
 ---
 
-They want to flip through pictures of good candidates, not follow along and not read a report. The whole job is at most three messages: a heads-up if it will take a while, the cards, and one closing text.
+They want to flip through pictures of good candidates, not follow along and not read a report. The whole job is at most three messages: a heads-up with text_user if it will take a while, the cards, and one closing text.
 
-While you look, write nothing. No "pants are sorted, now the shirts", no early favourites, no counts. Not even a line before a tool call: every line you write lands on their phone as a text. Good news keeps until the end.
+While you look, write nothing. No "pants are sorted, now the shirts", no early favourites, no counts: what you write between tool calls reaches nobody, and they did not ask for a running commentary. Good news keeps until the end.
 
 Looking:
 

@@ -1,4 +1,5 @@
 import { errorMessage } from "../../lib/text"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { PeasRepository } from "../peas/repository"
 import type { Roster } from "../peas/roster"
 import type { PeaRow } from "../peas/table"
@@ -13,6 +14,7 @@ import { unknownFailure } from "./failure"
 import { createHandOver } from "./hand-over"
 import type { TurnContext, TurnExtras } from "./turn-context"
 import { TurnStream } from "./turn-stream"
+import { createTurnWatch } from "./turn-watch"
 
 /** What a pea hears when the other one read its message and left it at that. */
 const NOTHING_TO_ADD = "(Read it, nothing to add.)"
@@ -34,6 +36,8 @@ export interface TurnRequest extends TurnExtras {
   kind: "chat" | "routine" | "pea"
   messages: ThreadRow[]
   abort: AbortController
+  /** Whether it was the time limit that stopped it. */
+  hasTimedOut: () => boolean
 }
 
 export interface TurnEnd {
@@ -64,10 +68,11 @@ export interface TurnDeps {
   buildTools: (context: ToolContext) => CliTool[]
   /** Whatever the turn was holding can go. */
   onTurnEnd: (peaId: string, turnId: string) => void
+  report: ReportProblem
 }
 
 export function createTurnRunner(deps: TurnDeps) {
-  const { clis, context, peas, roster, thread, threadRepo } = deps
+  const { clis, context, peas, roster, thread, threadRepo, report } = deps
 
   /** One CLI run: on the pea's live session, or on a fresh one. */
   async function attempt(
@@ -116,6 +121,25 @@ export function createTurnRunner(deps: TurnDeps) {
       render: (texts) => context.incoming(texts, kind === "routine"),
       bubbleCount: () => stream.bubbleCount,
     })
+    const watch = createTurnWatch({
+      report,
+      peaId: pea.id,
+      turnId,
+      context: { cli: cli.id, model: pea.model, turnKind: kind, live },
+    })
+    let thrown: { error: unknown } | null = null
+
+    /** The CLI carries on when this fails, so nobody else would tell. */
+    async function incoming() {
+      try {
+        return await handOver.incoming()
+      } catch (error) {
+        const where = "engine.hand_over"
+        report({ kind: "internal_error", where, error, peaId: pea.id, turnId })
+        throw error
+      }
+    }
+
     try {
       for await (const event of cli.converse({
         pea,
@@ -135,18 +159,20 @@ export function createTurnRunner(deps: TurnDeps) {
         }),
         abort,
         // What the user texts now is not for the pea that gets this answer.
-        incoming: asked ? () => Promise.resolve(null) : handOver.incoming,
+        incoming: asked ? () => Promise.resolve(null) : incoming,
         onContextTokens: (tokens) => {
           contextTokens = tokens
           savingTokens = peas.updateSegment(pea.id, epoch, {
             contextTokens: tokens,
           })
         },
+        onFacts: watch.learn,
       })) {
         // The CLI takes a moment to die; nothing it still says counts.
         if (abort.signal.aborted) {
           break
         }
+        watch.saw(event)
         await stream.handle(event)
       }
       if (!stream.finished && !abort.signal.aborted) {
@@ -157,9 +183,15 @@ export function createTurnRunner(deps: TurnDeps) {
       }
     } catch (error) {
       if (!abort.signal.aborted) {
+        thrown = { error }
         stream.failure ??= unknownFailure(cli.label, errorMessage(error))
       }
     } finally {
+      watch.end({
+        wasStopped: abort.signal.aborted,
+        hasTimedOut: request.hasTimedOut(),
+        ...thrown,
+      })
       await stream.close()
       await savingTokens
     }
@@ -184,6 +216,7 @@ export function createTurnRunner(deps: TurnDeps) {
   async function runAttempts(request: TurnRequest): Promise<TurnOutcome> {
     const { peaId, messages, abort } = request
     const startedAt = Date.now()
+    const wasStopped = () => abort.signal.aborted
     const images = await context.images(messages)
     let result = await attempt(request, await roster.require(peaId), images)
     let failure = result.stream.failure
@@ -195,9 +228,28 @@ export function createTurnRunner(deps: TurnDeps) {
     ) {
       console.warn(`Pea ${peaId} starts a fresh segment: ${failure.reason}`)
       await peas.resetSegment(peaId)
+      const { code } = failure
+      const { live } = result
+      const pea = await roster.require(peaId)
       // Without images: a bad one would fail every time.
-      result = await attempt(request, await roster.require(peaId), [])
+      result = await attempt(request, pea, [])
       failure = result.stream.failure
+      report({
+        kind: "turn_retried",
+        where: "engine.turn",
+        level: "warning",
+        ownMessage: "A turn that failed at once was started over",
+        context: {
+          cli: clis.forModel(pea.model).id,
+          model: pea.model,
+          turnKind: request.kind,
+          live,
+          ...(code === undefined ? {} : { code }),
+          ...(wasStopped() ? {} : { retryWorked: failure === null }),
+        },
+        peaId,
+        turnId: request.turnId,
+      })
     }
     if (!request.asked) {
       await peas.update(peaId, { lastTurnAt: startedAt })

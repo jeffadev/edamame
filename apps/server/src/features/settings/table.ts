@@ -11,4 +11,9 @@ export const settings = sqliteTable("settings", {
   firstPeaDone: integer({ mode: "boolean" }).notNull().default(false),
   /** The prompt rules the live conversations were started under. */
   promptVersion: integer().notNull().default(0),
+  shareDiagnostics: integer({ mode: "boolean" }).notNull().default(false),
+  /** A random id for shared reports. There is one only while they are shared. */
+  installId: text(),
+  /** Nothing from before this is ever shared. */
+  sharingSince: integer(),
 })

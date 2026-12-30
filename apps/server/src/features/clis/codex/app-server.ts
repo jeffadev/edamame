@@ -2,10 +2,12 @@ import { z } from "zod"
 
 import packageJson from "../../../../package.json"
 import { clip, errorMessage, oneLine } from "../../../lib/text"
+import type { CliFacts } from "../../engine/cli"
 import { codexEnv } from "./home"
 
 const STDERR_CHARS = 2000
 const DETAIL_CHARS = 300
+const EXIT_WAIT_MS = 1000
 
 const messageSchema = z.object({
   id: z.union([z.number(), z.string()]).optional(),
@@ -30,7 +32,7 @@ export interface AppServerOptions {
   /** Codex asks us something, such as to run a tool. */
   onRequest: (request: CodexNotification) => Promise<unknown>
   /** It is gone, or makes no sense. Not called after `stop`. */
-  onExit: (error: Error) => void
+  onExit: (error: Error, facts: CliFacts) => void
 }
 
 async function* lines(stream: ReadableStream<Uint8Array>) {
@@ -57,6 +59,7 @@ export async function startAppServer(options: AppServerOptions) {
   let lastId = 0
   let stopped = false
   let stderr = ""
+  let exitCode: number | undefined
 
   async function write(message: object) {
     await child.stdin.write(`${JSON.stringify(message)}\n`)
@@ -109,7 +112,10 @@ export async function startAppServer(options: AppServerOptions) {
 
   function end(error: Error) {
     if (!stopped) {
-      onExit(error)
+      onExit(error, {
+        stderr,
+        ...(exitCode === undefined ? {} : { exitCode }),
+      })
     }
     for (const answer of waiting.values()) {
       answer.reject(error)
@@ -121,6 +127,11 @@ export async function startAppServer(options: AppServerOptions) {
     for await (const line of lines(child.stdout)) {
       receive(line)
     }
+    // Its output closes a moment before the process is gone.
+    exitCode = await Promise.race([
+      child.exited,
+      Bun.sleep(EXIT_WAIT_MS).then(() => undefined),
+    ])
     const detail = clip(oneLine(stderr), DETAIL_CHARS)
     throw new Error(`Codex stopped early. ${detail}`.trim())
   }

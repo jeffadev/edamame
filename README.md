@@ -91,8 +91,14 @@ If your terminal does not find `edamame`, use `~/.local/bin/edamame`.
 
 ## Privacy and security
 
-- **Your data is on your machine.** There is no edamame account, server or
-  telemetry.
+- **Your data is on your machine.** There is no edamame account or server. When
+  something breaks, that is written down on your machine and nowhere else, unless
+  you turn on **Settings → Share error reports**. It is off by default. When on, a
+  short report goes to [PostHog](https://posthog.com): what broke, where in the
+  code, and the versions and model involved.
+  [Exactly what is in it](docs/SPEC.md#problems).
+- **It asks GitHub whether there is a newer release**, a few times a day, and says
+  nothing about you when it does. `EDAMAME_UPDATE_CHECK=off` stops it.
 - **The model's provider sees what a pea works with.** Anthropic or OpenAI gets your
   messages and pictures, the pea's memories, the pages it reads and pictures of its
   screen.

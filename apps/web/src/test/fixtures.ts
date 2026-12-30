@@ -1,5 +1,6 @@
 import type { Pea } from "@edamame/shared/peas"
 import type { Activity, Message, ThreadItem } from "@edamame/shared/thread"
+import type { UpdateStatus } from "@edamame/shared/updates"
 
 export const PEA_ID = "pea-1"
 /** Noon, local time, so a few hours either way stay on the same day. */
@@ -96,4 +97,19 @@ export function peaTalk(
     outputPreview: "Tuesday",
     ...fields,
   })
+}
+
+/** 0.2.0 is out, 0.1.0 runs, and the server can fetch it itself. */
+export function updateStatus(fields: Partial<UpdateStatus> = {}): UpdateStatus {
+  return {
+    current: "0.1.0",
+    latest: {
+      version: "0.2.0",
+      url: "https://example.com/releases/v0.2.0",
+      publishedAt: NOON,
+    },
+    canInstall: true,
+    state: "idle",
+    ...fields,
+  }
 }

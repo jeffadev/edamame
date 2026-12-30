@@ -3,6 +3,7 @@ import type { Pea } from "@edamame/shared/peas"
 import type { Routine } from "@edamame/shared/routines"
 import type { Settings } from "@edamame/shared/settings"
 import { THREAD_PAGE_DEFAULT, type ThreadItem } from "@edamame/shared/thread"
+import type { UpdateStatus } from "@edamame/shared/updates"
 
 import { api } from "@/lib/api/client"
 
@@ -139,6 +140,10 @@ export function dropRoutine({ id, peaId }: Routine) {
 
 export function putComputer(computer: ComputerStatus) {
   useLive.setState({ computer })
+}
+
+export function putUpdate(update: UpdateStatus) {
+  useLive.setState({ update })
 }
 
 export function putSettings(settings: Settings) {

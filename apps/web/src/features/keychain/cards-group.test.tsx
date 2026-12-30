@@ -44,8 +44,9 @@ describe("CardsGroup", () => {
     expect(addCard).toHaveBeenCalledWith(
       expect.objectContaining({ expMonth: 4, expYear: 2039, code: "737" }),
     )
+    // As a value of its own: a time may well have 737 in it.
     expect(JSON.stringify(queryClient.getQueryCache().getAll())).not.toMatch(
-      /4242 4242|737/,
+      /4242 4242|"737\\?"/,
     )
   })
 

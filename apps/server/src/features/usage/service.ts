@@ -4,6 +4,7 @@ import { and, eq, gte, max, sql } from "drizzle-orm"
 import type { Db } from "../../db/client"
 import type { EventBus } from "../../lib/event-bus"
 import { newId } from "../../lib/ids"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { PeasRepository } from "../peas/repository"
 import type { SettingsService } from "../settings/service"
 import { estimateCostUsd } from "./pricing"
@@ -27,9 +28,12 @@ export interface UsageDeps {
   peas: PeasRepository
   settings: SettingsService
   bus: EventBus
+  report: ReportProblem
 }
 
-export function createUsageService({ db, peas, settings, bus }: UsageDeps) {
+export function createUsageService(deps: UsageDeps) {
+  const { db, peas, settings, bus, report } = deps
+
   function buckets(since: number | null, peaId: string | null) {
     const bucketAt = sql<number>`${usageEvents.createdAt} / ${sql.raw(String(BUCKET_MS))} * ${sql.raw(String(BUCKET_MS))}`
     return db
@@ -88,7 +92,7 @@ export function createUsageService({ db, peas, settings, bus }: UsageDeps) {
     ) {
       const usedModel = model ?? fallbackModel
       const now = Date.now()
-      await db.insert(usageEvents).values({
+      const row = {
         ...source,
         id: newId(),
         model: usedModel,
@@ -100,7 +104,15 @@ export function createUsageService({ db, peas, settings, bus }: UsageDeps) {
         durationMs: now - request.startedAt,
         status: request.status,
         createdAt: now,
-      })
+      }
+      try {
+        await db.insert(usageEvents).values(row)
+      } catch (error) {
+        const { peaId, turnId } = source
+        const where = "usage.record"
+        report({ kind: "internal_error", where, error, peaId, turnId })
+        throw error
+      }
       bus.publish({ type: "usage.changed", peaId: source.peaId })
     },
 

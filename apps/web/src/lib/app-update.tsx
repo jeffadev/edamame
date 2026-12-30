@@ -9,6 +9,8 @@ const ACTIVATE = "activate"
 const CHECK_EVERY_MS = 30 * 60_000
 /** If switching versions stalls, a plain reload still gets there. */
 const SWITCH_PATIENCE_MS = 4000
+/** How long after the user's own update a new version is theirs unasked. */
+const TAKE_FOR_MS = 60_000
 const TOAST_ID = "app-update"
 
 let registration: ServiceWorkerRegistration | null = null
@@ -16,6 +18,8 @@ let registration: ServiceWorkerRegistration | null = null
 let isControlled = false
 let isSwitching = false
 let hasReloaded = false
+/** Until then, a version that turns up is switched to, not announced. */
+let takeUntil = 0
 
 function reload() {
   if (!hasReloaded) {
@@ -52,7 +56,13 @@ function watchInstalling(found: ServiceWorkerRegistration) {
   const worker = found.installing
   worker?.addEventListener("statechange", () => {
     // Downloaded in full and waiting. The very first one has nothing to replace.
-    if (worker.state === "installed" && isControlled) {
+    if (worker.state !== "installed" || !isControlled) {
+      return
+    }
+    if (Date.now() < takeUntil) {
+      takeUntil = 0
+      refreshNow()
+    } else {
       announce()
     }
   })
@@ -63,6 +73,24 @@ export function checkForUpdate() {
   registration?.update().catch(() => {
     // Offline or restarting: the next check finds it.
   })
+}
+
+/**
+ * The user updated edamame themselves and it is back: the web app that came
+ * with it is what they asked for, so the next version found is switched to
+ * without "Update ready". Only for a while, as there may be none to find.
+ */
+export function takeNextUpdate() {
+  if (!import.meta.env.PROD) {
+    return
+  }
+  if (!registration) {
+    // No build is kept on this device, so a reload is all it takes.
+    reload()
+    return
+  }
+  takeUntil = Date.now() + TAKE_FOR_MS
+  checkForUpdate()
 }
 
 function onControllerChange() {

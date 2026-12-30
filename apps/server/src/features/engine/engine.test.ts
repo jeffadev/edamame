@@ -13,62 +13,6 @@ import {
 import { createThreadRepository } from "../thread/repository"
 
 describe("engine", () => {
-  it("serves the text so far while a bubble streams, then all of it", async () => {
-    const t = await createTestApp()
-    const pea = await t.sprout()
-    const half = Promise.withResolvers<undefined>()
-    t.fake.script = async function* () {
-      yield sessionStart("s1")
-      const events = [...say("half", " and half")]
-      yield* events.slice(0, 1)
-      await half.promise
-      yield* events.slice(1)
-      yield success()
-    }
-    const text = "  hi *there*\n\nyou "
-    t.events.length = 0
-    await t.send(pea.id, text)
-    await Bun.sleep(30)
-    const [, sent, live] = await t.items(pea.id)
-    expect(sent).toMatchObject({ message: { role: "user", text } })
-    expect(live).toMatchObject({
-      message: { status: "streaming", text: "half" },
-    })
-    half.resolve(undefined)
-    await t.idle(pea.id)
-    const updates = t.events.filter(
-      (event) => event.type === "thread.item.updated",
-    )
-    expect(updates.at(-1)?.item).toMatchObject({
-      message: { status: "complete", text: "half and half" },
-    })
-  })
-
-  it("starts a second bubble at the marker and counts both as unread", async () => {
-    const t = await createTestApp()
-    const pea = await t.sprout()
-    await t.call("POST", API.peaRead(pea.id))
-    t.fake.script = async function* () {
-      await Promise.resolve()
-      yield sessionStart("s1")
-      yield* say("one", "\n[[ne", "xt]]\ntw", "o")
-      yield success()
-    }
-    t.events.length = 0
-    await t.send(pea.id, "hi")
-    const after = await t.idle(pea.id)
-    expect(outline(await t.items(pea.id))).toEqual([
-      "pea: hello",
-      "user: hi",
-      "pea: one",
-      "pea: two",
-    ])
-    expect(after.unreadCount).toBe(2)
-    expect(after.lastMessage).toMatchObject({ text: "two", role: "pea" })
-    const deltas = t.events.filter((event) => event.type === "message.delta")
-    expect(deltas.map((event) => event.delta)).toEqual(["one", "tw", "o"])
-  })
-
   it("resumes the session, with the same frozen system prompt", async () => {
     const t = await createTestApp()
     const pea = await t.sprout()
@@ -166,29 +110,6 @@ describe("engine", () => {
     ])
   })
 
-  it("keeps what was said when stopped", async () => {
-    const t = await createTestApp()
-    const pea = await t.sprout()
-    t.fake.script = async function* (request) {
-      yield sessionStart("s1")
-      yield* [...say("counting: 1 2 3")].slice(0, 1)
-      await new Promise((_, reject) => {
-        request.abort.signal.addEventListener("abort", () => {
-          reject(new Error("aborted"))
-        })
-      })
-    }
-    await t.send(pea.id, "count")
-    await Bun.sleep(30)
-    const signal = t.fake.turns.at(-1)?.abort.signal
-    const stopped = await t.call("POST", API.peaStop(pea.id))
-    expect(await stopped.json()).toMatchObject({ status: "idle" })
-    expect(outline(await t.items(pea.id)).at(-1)).toBe(
-      "pea: counting: 1 2 3 <stopped>",
-    )
-    expect(signal?.aborted).toBe(true)
-  })
-
   it("shows tool calls as activities and says what it is doing", async () => {
     const t = await createTestApp()
     const pea = await t.sprout()
@@ -204,8 +125,9 @@ describe("engine", () => {
     await t.send(pea.id, "list")
     await t.idle(pea.id)
     const items = await t.items(pea.id)
+    // "on it" came before a tool call: thinking aloud, which nobody is sent.
     expect(outline(items).slice(-3)).toEqual([
-      "pea: on it",
+      "user: list",
       "[ran `ls`: ok]",
       "pea: done",
     ])

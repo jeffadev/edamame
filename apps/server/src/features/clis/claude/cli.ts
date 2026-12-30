@@ -12,8 +12,10 @@ import {
 import type { Config } from "../../../env"
 import { claudeEnv } from "../../../lib/claude-env"
 import { newId } from "../../../lib/ids"
+import { errorMessage } from "../../../lib/text"
 import type { AskRequest, Cli, PromptImage } from "../../engine/cli"
 import type { UsageProxy } from "../../usage/proxy"
+import { readExitCode } from "./exit-code"
 import { createClaudeHealth } from "./health"
 import { turnHooks } from "./hooks"
 import { CLAUDE_LABEL } from "./label"
@@ -23,6 +25,7 @@ import { createTranslator } from "./translate"
 const SESSION_TITLE = "edamame"
 const MAX_STEPS = 100
 const ASK_TIMEOUT_MS = 180_000
+const STDERR_CHARS = 2000
 
 async function* withImages(
   prompt: string,
@@ -106,8 +109,9 @@ export function createClaudeCli(
         mainToolPrefix: PEA_TOOL_PREFIX,
         onContextTokens: request.onContextTokens,
       })
+      let stderr = ""
       try {
-        const translate = createTranslator()
+        const translate = createTranslator(request.onFacts)
         for await (const message of runQuery({
           prompt: images.length
             ? withImages(request.prompt, images)
@@ -122,11 +126,21 @@ export function createClaudeCli(
             maxTurns: MAX_STEPS,
             cwd: await workDir("peas", pea.id),
             abortController: request.abort,
+            stderr: (text) => {
+              stderr = (stderr + text).slice(-STDERR_CHARS)
+              request.onFacts?.({ stderr })
+            },
             ...(request.resume === null ? {} : { resume: request.resume }),
           },
         })) {
           yield* translate(message)
         }
+      } catch (error) {
+        const exitCode = readExitCode(errorMessage(error))
+        if (exitCode !== null) {
+          request.onFacts?.({ exitCode })
+        }
+        throw error
       } finally {
         line.close()
       }

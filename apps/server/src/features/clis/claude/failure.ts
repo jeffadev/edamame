@@ -27,7 +27,8 @@ export function explainFailure(
   detail: string,
 ): Failure {
   const known = code && REASONS[code]
-  return known
+  const failure = known
     ? { reason: known, worthRetrying: false }
     : unknownFailure(CLAUDE_LABEL, detail)
+  return { ...failure, code, detail }
 }

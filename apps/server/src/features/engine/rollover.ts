@@ -4,6 +4,7 @@ import { z } from "zod"
 import { newId } from "../../lib/ids"
 import { parseJsonReply } from "../../lib/json-reply"
 import { errorMessage, trimMiddle } from "../../lib/text"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { MemoryRepository } from "../memory/repository"
 import type { MemoryService } from "../memory/service"
 import type { PeasRepository } from "../peas/repository"
@@ -41,6 +42,7 @@ export interface RolloverDeps {
   memories: MemoryRepository
   memory: MemoryService
   settings: SettingsService
+  report: ReportProblem
 }
 
 /** Whether a finished turn left the pea in need of a fresh context. */
@@ -69,7 +71,8 @@ function digestPrompt(pea: PeaRow, userName: string) {
  * saves lasting facts, then lets the next turn start a fresh segment.
  */
 export function createRollover(deps: RolloverDeps) {
-  const { clis, peas, roster, threadRepo, memories, memory, settings } = deps
+  const { clis, peas, roster, threadRepo, memories, memory, settings, report } =
+    deps
   const tidying = new Set<string>()
   /** One at a time: each summary is a whole CLI process on a small machine. */
   let line: Promise<void> = Promise.resolve()
@@ -141,6 +144,8 @@ export function createRollover(deps: RolloverDeps) {
     } catch (error) {
       // The summaries are still there; the next rollover folds them.
       console.error("Could not update a digest:", errorMessage(error))
+      const where = "engine.digest"
+      report({ kind: "internal_error", where, error, peaId })
     }
     // A turn running right now keeps its old session and finishes normally;
     // the changed epoch stops it from saving that session.
@@ -161,6 +166,8 @@ export function createRollover(deps: RolloverDeps) {
         })
         .catch((error: unknown) => {
           console.error("Rollover failed:", errorMessage(error))
+          const where = "engine.rollover"
+          report({ kind: "internal_error", where, error, peaId })
         })
         .then(async () => {
           tidying.delete(peaId)

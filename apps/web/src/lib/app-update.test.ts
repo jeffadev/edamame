@@ -82,6 +82,7 @@ describe("app update", () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
   })
@@ -145,12 +146,54 @@ describe("app update", () => {
     expect(browser.registration.update).toHaveBeenCalledOnce()
   })
 
+  it("switches without asking to the version the user's own update brought", async () => {
+    const browser = fakeBrowser({ controlled: true })
+    const { watchForUpdates, takeNextUpdate } = await load()
+    await watchForUpdates()
+    takeNextUpdate()
+    expect(browser.registration.update).toHaveBeenCalledOnce()
+    const newer = fakeWorker("installing")
+    browser.finds(newer)
+    browser.waits(newer)
+    expect(toast.custom).not.toHaveBeenCalled()
+    expect(newer.postMessage).toHaveBeenCalledWith("activate")
+    browser.changesController()
+    expect(browser.reload).toHaveBeenCalledOnce()
+  })
+
+  it("asks again for a version that turns up long after that", async () => {
+    vi.useFakeTimers()
+    const browser = fakeBrowser({ controlled: true })
+    const { watchForUpdates, takeNextUpdate } = await load()
+    await watchForUpdates()
+    takeNextUpdate()
+    vi.advanceTimersByTime(61_000)
+    const later = fakeWorker("installing")
+    browser.finds(later)
+    browser.waits(later)
+    expect(toast.custom).toHaveBeenCalledOnce()
+    expect(later.postMessage).not.toHaveBeenCalled()
+    expect(browser.reload).not.toHaveBeenCalled()
+  })
+
+  it("reloads for the user's own update where no build is kept", async () => {
+    const reload = vi.fn()
+    vi.stubGlobal("navigator", {})
+    vi.stubGlobal("location", { reload })
+    const { watchForUpdates, takeNextUpdate } = await load()
+    await watchForUpdates()
+    takeNextUpdate()
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it("does nothing where the app is not a build", async () => {
     vi.stubEnv("PROD", false)
     const browser = fakeBrowser({ controlled: true })
-    const { watchForUpdates } = await load()
+    const { watchForUpdates, takeNextUpdate } = await load()
     await watchForUpdates()
+    takeNextUpdate()
     expect(browser.registration.update).not.toHaveBeenCalled()
+    expect(browser.reload).not.toHaveBeenCalled()
     expect(toast.custom).not.toHaveBeenCalled()
   })
 })

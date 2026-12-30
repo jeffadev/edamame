@@ -1,11 +1,13 @@
 import { ConflictError } from "../../lib/errors"
 import { newId } from "../../lib/ids"
 import { errorMessage } from "../../lib/text"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { Roster } from "../peas/roster"
 import type { ThreadRepository } from "../thread/repository"
 import type { ThreadService } from "../thread/service"
 import { talkingWith } from "./describe-tool"
 import { disclose } from "./disclosure"
+import { createJobReporter, pickUpAfterRestart } from "./engine-problems"
 import { type Chain, createExchanges, newChain, type PeaRef } from "./exchanges"
 import { createQueue, hasOwnReason, type Job } from "./queue"
 import { needsRollover, type Rollover } from "./rollover"
@@ -14,9 +16,6 @@ import type { RunTurn, TurnEnd } from "./turn"
 const TURN_LIMIT_MS = 45 * 60_000
 const STOPPED_NOTE =
   "You were stopped partway through your last turn. Do not pick it up again unless asked."
-
-const INTERRUPTED_NOTE =
-  "The server went down before this was answered. Send it again if it still matters."
 
 interface Running {
   job: Job
@@ -35,11 +34,13 @@ export interface EngineDeps {
   rotateAtTokens: number
   /** How long a pea waits for another one's answer. */
   peaAnswerMs: number
+  report: ReportProblem
 }
 
 /** Decides which turn runs when: one per pea, a few overall, in order. */
 export function createEngine(deps: EngineDeps) {
   const { runTurn, rollover, roster, thread, threadRepo } = deps
+  const tell = createJobReporter(deps.report)
   const running = new Map<string, Running>()
   /** Peas whose last turn was stopped, so the next one can say so. */
   const stopped = new Set<string>()
@@ -49,7 +50,8 @@ export function createEngine(deps: EngineDeps) {
   const queue = createQueue()
   let closing = false
 
-  async function run(job: Job, abort: AbortController): Promise<TurnEnd> {
+  async function run(entry: Running): Promise<TurnEnd> {
+    const { job, abort } = entry
     const { asked } = job.extras
     const { peaId, id: turnId, kind } = job
     const messages = kind === "chat" ? await threadRepo.undelivered(peaId) : []
@@ -65,8 +67,9 @@ export function createEngine(deps: EngineDeps) {
       ...(stopped.delete(peaId) ? [STOPPED_NOTE] : []),
       ...(job.extras.notes ?? []),
     ]
-    const extras = { ...job.extras, notes }
-    const request = { ...extras, turnId, peaId, kind, messages, abort }
+    const hasTimedOut = () => entry.timedOut
+    const turn = { turnId, peaId, kind, messages, abort, hasTimedOut }
+    const request = { ...job.extras, ...turn, notes }
     const outcome = await (asked
       ? disclose(thread, request, asked, () => runTurn(request))
       : runTurn(request))
@@ -126,9 +129,10 @@ export function createEngine(deps: EngineDeps) {
     }, TURN_LIMIT_MS)
     let end: TurnEnd
     try {
-      end = await run(job, abort)
+      end = await run(entry)
     } catch (error) {
       console.error("Turn failed:", error)
+      tell("engine.run", error, job)
       const reason = `Something went wrong: ${errorMessage(error)}`
       end = { status: "error", reason }
       if (!job.extras.asked) {
@@ -145,6 +149,7 @@ export function createEngine(deps: EngineDeps) {
       await dropAnswered(job.peaId)
     } catch (error) {
       console.error("Could not finish a turn:", errorMessage(error))
+      tell("engine.finish", error, job)
     }
     running.delete(job.peaId)
     await pump()
@@ -195,6 +200,7 @@ export function createEngine(deps: EngineDeps) {
   function pumpSoon() {
     pump().catch((error: unknown) => {
       console.error("Could not start a turn:", errorMessage(error))
+      tell("engine.start", error)
     })
   }
 
@@ -330,15 +336,7 @@ export function createEngine(deps: EngineDeps) {
 
     /** After a restart: answer messages nobody got to. */
     async resume() {
-      for (const { id, status } of await roster.list()) {
-        const last = await threadRepo.latestItem(id)
-        // Not retried: the message may be what brought the server down.
-        if (status === "idle" && last?.role === "user" && last.deliveredAt) {
-          await thread.addNote(id, "error", INTERRUPTED_NOTE)
-        }
-      }
-      const missed = await threadRepo.undelivered()
-      for (const peaId of new Set(missed.map((message) => message.peaId))) {
+      for (const peaId of await pickUpAfterRestart(deps)) {
         enqueue({ id: newId(), peaId, kind: "chat", extras: {} })
       }
     },

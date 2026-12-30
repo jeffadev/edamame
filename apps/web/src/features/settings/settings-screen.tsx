@@ -1,7 +1,4 @@
-import {
-  type UpdateSettingsInput,
-  USER_NAME_MAX,
-} from "@edamame/shared/settings"
+import { USER_NAME_MAX } from "@edamame/shared/settings"
 import { useMemo, useState } from "react"
 
 import { BrainSelect } from "@/components/brain-select"
@@ -9,8 +6,6 @@ import { FieldRow, RowInput, RowSelect } from "@/components/field-rows"
 import { Group, Row } from "@/components/grouped-list"
 import { Screen } from "@/components/screen"
 import { useBrains } from "@/hooks/use-brains"
-import { api } from "@/lib/api/client"
-import { putSettings } from "@/lib/live/actions"
 import { useLive } from "@/lib/live/store"
 import { signOut } from "@/lib/live/sync"
 import { runAction } from "@/lib/run-action"
@@ -18,12 +13,8 @@ import { runAction } from "@/lib/run-action"
 import { BehindTheScenes } from "./behind-the-scenes"
 import { CliHealthGroup } from "./cli-health-group"
 import { KeychainRow } from "./keychain-row"
-
-function save(input: UpdateSettingsInput) {
-  return runAction(async () => {
-    putSettings(await api().updateSettings(input))
-  })
-}
+import { ProblemsGroup } from "./problems-group"
+import { saveSettings } from "./save-settings"
 
 export function SettingsScreen() {
   const settings = useLive((state) => state.settings)
@@ -52,7 +43,9 @@ export function SettingsScreen() {
         <FieldRow label="Timezone">
           <RowSelect
             value={timezone}
-            onChange={(event) => void save({ timezone: event.target.value })}
+            onChange={(event) =>
+              void saveSettings({ timezone: event.target.value })
+            }
           >
             {timezones.map((zone) => (
               <option key={zone} value={zone}>
@@ -70,7 +63,7 @@ export function SettingsScreen() {
           <BrainSelect
             brains={brains}
             value={settings.defaultModel}
-            onChange={(defaultModel) => void save({ defaultModel })}
+            onChange={(defaultModel) => void saveSettings({ defaultModel })}
           />
         </FieldRow>
         <Row
@@ -81,6 +74,7 @@ export function SettingsScreen() {
       <KeychainRow />
       <CliHealthGroup clis={clis} />
       <BehindTheScenes />
+      <ProblemsGroup settings={settings} />
       {authRequired && (
         <Group>
           <Row
@@ -103,7 +97,7 @@ function NameField({ userName }: { userName: string }) {
     const next = name.trim()
     if (
       next === "" ||
-      !(next === userName || (await save({ userName: next })))
+      !(next === userName || (await saveSettings({ userName: next })))
     ) {
       setName(userName)
     }

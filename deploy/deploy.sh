@@ -71,5 +71,7 @@ rsync -a --delete \
 (cd "$release_dir" && bun install --frozen-lockfile --production)
 # For `edamame update`.
 echo "$REPO_DIR" >"$release_dir/.deployed-from"
+# For the app, which says when a newer release is out: v1.2.3-4-gabc1234.
+git describe --tags --always 2>/dev/null >"$release_dir/.deployed-version" || true
 
 exec bash "$release_dir/deploy/activate.sh" "$@"

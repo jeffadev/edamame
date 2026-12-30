@@ -14,7 +14,10 @@ Opens on <http://localhost:7328> with in-memory demo peas. Nothing is
 saved: a reload starts over. The passcode, if you sign out, is `edamame`. Say
 "rename my scans", "get us two seats", "what's the weather" or "ask Otis about
 the camera" to see a pea at work. Add `?welcome` to the address to see the first visit, or open
-`/settings/keychain?no-logins` to see an empty keychain.
+`/settings/keychain?no-logins` to see an empty keychain. `?update` puts a newer
+release in the corner of the pea list, where Update takes a few seconds.
+`?update=manual` is a release the server can't install itself, `?update=failed`
+one that did not go in.
 
 ## Run it against the server
 
@@ -35,7 +38,7 @@ bun run build
 
 Writes `dist/`, which the server serves at `/`. All URLs are relative to the
 origin. Screens have real addresses (`/p/<peaId>`, `/usage`,
-`/settings`, `/settings/keychain`), so the server must answer unknown non-`/api` paths with
+`/settings`, `/settings/keychain`, `/settings/problems`), so the server must answer unknown non-`/api` paths with
 `index.html`.
 
 ## Check
@@ -44,6 +47,7 @@ origin. Screens have real addresses (`/p/<peaId>`, `/usage`,
 bun run check                  # types, lint, format, tests
 bun scripts/screenshots.ts     # needs dev:mock running; writes screenshots/
 bun scripts/screenshots.ts --settings   # only settings, keychain, sign-in
+bun scripts/screenshots.ts --update     # only the update button and its sheets
 bun scripts/make-icons.ts      # after editing public/icon.svg
 ```
 
@@ -71,9 +75,14 @@ for the system fonts; the app itself ships no fonts.
 - `src/lib/group-brains.ts`: models by the CLI that runs them. Every model
   picker uses it, and only names the CLIs once there are two. Settings has a
   health row for each CLI in the bootstrap's `clis`.
+- `src/features/updates/`: the button in the corner of the pea list while the
+  bootstrap's `update` has a newer release, and its sheet: Update where the
+  server can install it, the command to type where it can't.
 - `src/components/pea/`: the avatars, drawn from a seed and a hue.
 - `service-worker/`: `worker.ts` keeps a build on the device and `plugin.ts`
   writes it to `dist/sw.js` with that build's file list. `src/lib/app-update.tsx`
   registers it, finds new versions and shows "Update ready"; nothing switches
-  version until the user taps Refresh or opens the app again. Only builds
-  register it, never the dev server.
+  version until the user taps Refresh or opens the app again. The one
+  exception is an update of edamame started from this tab: when the server is
+  back, its web app is taken without asking. Only builds register it, never
+  the dev server.

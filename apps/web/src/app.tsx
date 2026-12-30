@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import { useEffect } from "react"
 
+import { BrokenScreen } from "@/components/broken-screen"
 import { ConnectionPill } from "@/components/connection-pill"
 import { EmptyState } from "@/components/empty-state"
 import { LoadingPeas } from "@/components/loading-peas"
@@ -13,11 +14,20 @@ import { WelcomeScreen } from "@/features/welcome/welcome-screen"
 import { useLive } from "@/lib/live/store"
 import { start } from "@/lib/live/sync"
 import { queryClient } from "@/lib/query-client"
+import { reportProblem } from "@/lib/report-problem"
 import { routeTree } from "@/routeTree.gen"
 
 const RETRY_EVERY_MS = 4000
 
-const router = createRouter({ routeTree, defaultPreload: "intent" })
+const router = createRouter({
+  routeTree,
+  defaultPreload: "intent",
+  // The router catches what breaks in a route, before the app's own boundary.
+  defaultErrorComponent: BrokenScreen,
+  defaultOnCatch: (error) => {
+    reportProblem("web.screen", error)
+  },
+})
 
 declare module "@tanstack/react-router" {
   interface Register {

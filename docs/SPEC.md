@@ -178,20 +178,29 @@ tools. If handing over fails, it is logged and the turn goes on.
 
 ### Bubbles
 
-One reply is one bubble: a pea says what it has to say in a single message,
-blank lines and all. Only when it has a second, clearly separate thing to say
-does it start one more, by writing `[[next]]` on a line of its own (never
-inside a fenced code block); the server ends the bubble there and opens the
-next. While streaming: create a message with status `streaming` and push
-`message.delta` events. Text between tool calls is its own bubble, so peas are
-told to work quietly and reply once at the end. Empty text makes no bubble.
+One paragraph is one bubble, the way people text: a blank line in what a pea
+writes ends the message and starts the next. Only a fenced code block and a list
+with blank lines between its items stay whole. Peas are told to say it in one
+paragraph, so most replies are one bubble.
+
+Only what a pea writes after its last tool call is its reply. What it writes
+before or between tool calls is thinking aloud ("ok, got the file"), and nobody
+is sent that. The server cannot tell the two apart until the turn is over, so it
+holds the text and posts the reply whole when the turn finishes: the pea shows
+as `typing` meanwhile, and no text streams into the thread (`message.delta` is
+not sent any more). A pea that answers and then calls one last tool, say to
+remember something, has nothing to add after it; then what it wrote with that
+call is the reply. A turn that is stopped or fails sends no text. To say
+something while it works (a heads-up before a long job, a quick answer to a
+text that came in meanwhile) a pea calls `text_user`, at most three times a
+turn. Empty text makes no bubble.
 
 Each tool call is an `Activity` in the thread (`running`, then `ok`/`error`),
 with a human `title` ("ran `ls -la`", "searched the web for …", "remembered
 that …"). Built-in WebSearch/WebFetch calls are activities too.
 
-Status while a turn runs: `thinking` before any output, `typing` while text
-streams, `using_computer` / `browsing` / `remembering` / `sprouting` during the
+Status while a turn runs: `thinking` before any output, `typing` while the pea
+writes, `using_computer` / `browsing` / `remembering` / `sprouting` during the
 matching tool, back to `idle` at the end.
 
 ### What the pea is told
@@ -257,6 +266,9 @@ An adapter is one folder, `apps/server/src/features/clis/<id>/`, that makes a
   after each request through `onContextTokens`, which is what triggers a
   rollover. The usage proxy reads Anthropic's responses, so it belongs to the
   Claude adapter; Codex reports its own counts after each request.
+- **`onFacts`** (optional): what it knows about how the turn went, for the
+  [problems](#problems): exit code, end of the error output, stop reason, retries.
+  Never any content. A `Failure` can have the CLI's own `code` for the same use.
 - **`ask()`**: a one-off question without tools or history, for naming and
   rollovers, and a cheap `smallModel` for the former.
 - **`health()`**: installed, signed in, and a hint when not. Asked on every page
@@ -324,7 +336,7 @@ The user can read, edit, pin, add and delete memories in the UI.
 | `pea_create`                                                            | Sprout a new pea: optional `name`, `purpose`, `personality`, `intro` (what the new pea should say first). Enforces `maxPeas`.                                                                                                                                                    |
 | `pea_list`                                                              | The other peas.                                                                                                                                                                                                                                                                  |
 | `pea_message`                                                           | Ask another pea by name and get its answer (see below).                                                                                                                                                                                                                          |
-| `text_user`                                                             | Text the user while answering another pea, when that was asked for.                                                                                                                                                                                                              |
+| `text_user`                                                             | Text the user in the middle of work: a heads-up before a long job, or a quick answer to a text that came in. Also the way to text them while answering another pea, when that was asked for.                                                                                     |
 | `usage_report`                                                          | Token and estimated cost usage, for itself or all peas, for a period.                                                                                                                                                                                                            |
 | `react`                                                                 | Put a tapback on the user's latest message.                                                                                                                                                                                                                                      |
 | `ask_for_help`                                                          | Hand the screen to the user for a step only a person can do. `reason` is one short sentence. Posts a `needs_help` note.                                                                                                                                                          |
@@ -693,6 +705,87 @@ model call to Claude from every pea goes through the server's own proxy:
 `GET /api/usage` aggregates by pea, model, kind and day. Peas get the same
 numbers through `usage_report`.
 
+## Problems
+
+What goes wrong is written down, so that "it just stopped" can be looked into.
+The code is `features/diagnostics`, the contract `packages/shared/src/problems.ts`.
+
+- **Always kept, on this machine only.** One row per problem in the `problems`
+  table, 500 at most, for 30 days. The same problem again within 24 hours raises
+  the count of its row. "The same" goes by kind, place, error, the top of the
+  stack, CLI, code and tool. The lines on the console stay.
+- **What is caught.** Turns that end early, fail, start over, run into the time
+  limit or are cut off by a restart; tools still running when a turn ends; bugs in
+  tools (an `AppError` or a `ZodError` is an answer, not a bug); failures of the
+  server's own work, such as a rollover; requests that end in a 500; crashes of
+  the process, which still ends as before; and errors in the web app, which it
+  posts to the server, 20 a minute at most. A turn the user stopped is no
+  problem.
+- **Silence is noted, not ended.** A turn with no tool running and nothing from the
+  CLI for 5 minutes, or a tool that runs for 15, is recorded once per turn.
+  `pea_message` may take its time.
+- **Facts, never content.** Not even locally: no tool inputs or outputs, no
+  prompts, no texts. The message of an error is kept, except where it could quote
+  something private: errors of parsers, the values of a database query, and
+  everything from tools and routes that handle logins, cards and details.
+- **Recording never gets in the way.** It returns at once, never throws, and a
+  failure of its own only goes to the console.
+
+### Sharing them
+
+Off by default. **Settings → Share error reports** turns it on. That makes a random
+id for the install; turning it off deletes the id, and the next time makes a new
+one. Only what breaks after that moment is sent, to PostHog, as an `$exception`
+event over plain HTTPS: an SDK would add facts of its own. The web app never talks
+to PostHog. There is no usage tracking.
+
+- **One try each**, 5 seconds, no queue. A repeat within 24 hours is not sent again,
+  so the count in a report is 1. At most 30 reports leave in any hour. A report that
+  does not get out is not a problem of its own.
+- **One way out.** `toSharedReport` builds a report from a list of what is allowed,
+  and nothing reaches the sink except through it. The app shows its result under
+  each problem, so anybody can see what would be shared.
+
+All that is in a report:
+
+| Field                                                             |                                                                                                |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `kind`, `where`, `source`, `level`, `count`                       | fixed words of our own, and a number                                                           |
+| `errorName`                                                       | the class of the error, such as `TypeError`                                                    |
+| `message`                                                         | only when it is a fixed sentence of our own, scrubbed all the same; otherwise empty            |
+| `frames`                                                          | function, file and line, for files of edamame, its packages and Bun; other frames are left out |
+| `edamame`, `bun`, `platform`, `arch`                              | versions, operating system, processor                                                          |
+| `context`: `cli`, `cliVersion`, `model`, `turnKind`               | which CLI and model, and chat, routine or pea                                                  |
+| `context`: `tool`, `runningTools`                                 | our own tools, `WebSearch` and `WebFetch`; anything else is `other`                            |
+| `context`: `code`, `endReason`, `stopReason`, `retryCode`         | the CLI's one-word codes; anything longer is `other`                                           |
+| `context`: `lastEvent`                                            | the type of the last event, such as `tool_start`                                               |
+| `context`: `httpStatus`, `exitCode`, `retries`, `events`, `steps` | numbers                                                                                        |
+| `context`: `durationMs`, `quietMs`, `toolMs`                      | how long                                                                                       |
+| `context`: `live`, `hadOutput`, `retryWorked`                     | yes or no                                                                                      |
+
+PostHog also gets the random id, and the name, message and frames once more in the
+shape it groups errors by.
+
+Never in a report: texts, prompts, tool inputs or outputs, names or ids of peas,
+ids of turns, the user's name or timezone, web addresses, host names, IP addresses,
+full paths, settings from the environment, the passcode, anything from logins, cards
+or details, what the CLI wrote to its error output, messages of errors that are not
+our own words, or the browser's user agent. When it is not clear that a field is
+safe, it stays local.
+
+`EDAMAME_TELEMETRY_KEY` names the PostHog project, `EDAMAME_TELEMETRY_HOST` where
+it is, and `EDAMAME_TELEMETRY=off` rules sharing out. The key of the releases is
+`RELEASE_TELEMETRY_KEY` in `src/env.ts`, empty for now. Without a key the app says
+that sharing is not available. A project key can only add events, so it may be
+public.
+
+**For whoever runs that project.** Any request shows the sender's IP address to
+the server it reaches. The events ask for no profile and no location, but that the
+address is not kept is a setting of the project: in PostHog, under **Settings →
+Project → General**, set the **IP data capture configuration** to discard client IP
+data, and turn off the GeoIP transformation, which runs before the address is
+dropped. Do this before a release has a key.
+
 ## Sprouting and names
 
 - First run: the server creates one pea automatically.
@@ -758,6 +851,26 @@ HTTP. Releases live in `~/.local/share/edamame/releases`, state in
 - **`edamame`**, linked into `~/.local/bin`, looks after the installation:
   status, logs, doctor, update, backup, uninstall. `doctor` runs the same checks
   (`deploy/lib/checks.sh`) and those that need a running server.
+- **Newer releases** are found by the server (`features/updates`): half a
+  minute after it starts and every six hours it asks GitHub for the latest
+  release of `EDAMAME_REPO`, a request that says nothing about this install.
+  `EDAMAME_UPDATE_CHECK=off` stops that. What runs is known from the `VERSION`
+  file of a release, or from `.deployed-version`, which `deploy.sh` writes with
+  `git describe`; a clone that was never deployed is no version at all and is
+  offered nothing. `Bootstrap.update` and the `update.status` event carry the
+  `UpdateStatus`: `current`, `latest` (only when newer), `canInstall`, `state`.
+- **Updating from the app.** `POST /api/update/install` runs `edamame update`,
+  the same command as by hand, and answers at once with `installing`. The
+  update restarts the service, and systemd stops whatever the service started,
+  so it runs as a transient unit of its own (`systemd-run --user`,
+  `edamame-update-<time>`), with its output in `data/update.log`. When it goes
+  in, the server is restarted on the new release and the page reconnects; when
+  it ends and the server is still there, the state is `failed` (or `idle`, when
+  there was nothing newer after all) and nothing was changed. Only a release
+  that runs as a systemd service can do this (`canInstall`): a clone is pulled
+  and built, and on a Mac an update that died halfway would leave edamame
+  stopped, so there the app shows the command instead. Only our own page may
+  ask (`isOwnPage`).
 - **A LaunchAgent, not a LaunchDaemon.** The Claude CLI keeps its login in the
   Keychain, and Podman's machine belongs to the user: both need the user's
   session. The price is that somebody has to be logged in on the Mac.
@@ -797,7 +910,10 @@ full of peas: cute, a little playful, never corporate.
 - **Usage** screen: totals, per-pea bars, daily chart, by model and kind.
 - **Settings**: your name, timezone, default model, the health of each CLI, and a
   quiet "Behind the scenes" group: the computer's state, "See the screen",
-  and restart.
+  and restart. "When something breaks" has the recent problems and the switch
+  to share them ([Problems](#problems)).
+- **When a screen breaks**, a plain "Something broke" with a reload button takes
+  its place, and the server is told.
 - **Avatars**: a deterministic, drawn-in-SVG pea character per `avatarSeed` +
   `hue` (face, cheeks, little leaf or accessory). No image files.
 - Empty, loading and error states all get the same care and the same voice.
@@ -815,24 +931,36 @@ full of peas: cute, a little playful, never corporate.
   are kept in the tab's session storage, so a refresh loses nothing typed.
   While the server is away the event stream retries and, on a cold start, so
   does the first load.
+- **A newer release** shows as a round button in the bottom right corner of the
+  list of peas (`features/updates`), and only then. It opens a sheet with the
+  new version, the one that runs, a link to what is new, and **Update**; where
+  the server cannot install it (`canInstall`), the command to run instead. A
+  pea that is busy is named first, because updating stops it. After an update
+  started from this tab, the web app that came with it is taken as soon as the
+  server is back, without "Update ready".
 
 ## Environment variables (server)
 
-| Var                            | Default             |                                |
-| ------------------------------ | ------------------- | ------------------------------ |
-| `PORT`                         | 7327                |                                |
-| `HOST`                         | `127.0.0.1`         | `0.0.0.0` to listen on the LAN |
-| `EDAMAME_DATA_DIR`             | `./data`            | db, uploads, pea dirs          |
-| `EDAMAME_PASSCODE`             | generated           |                                |
-| `EDAMAME_AUTH`                 | `on`                | `off` to disable               |
-| `EDAMAME_CLAUDE_BIN`           | `claude` on PATH    |                                |
-| `EDAMAME_CODEX_BIN`            | `codex` on PATH     |                                |
-| `EDAMAME_DEFAULT_MODEL`        | see below           |                                |
-| `EDAMAME_MAX_PEAS`             | 12                  |                                |
-| `EDAMAME_MAX_CONCURRENT_TURNS` | 2                   |                                |
-| `EDAMAME_ROTATE_AT_TOKENS`     | 100000              |                                |
-| `EDAMAME_CONTAINER_RUNTIME`    | auto (podman first) |                                |
-| `EDAMAME_COMPUTER_MEMORY`      | `2g`                |                                |
+| Var                            | Default                    |                                  |
+| ------------------------------ | -------------------------- | -------------------------------- |
+| `PORT`                         | 7327                       |                                  |
+| `HOST`                         | `127.0.0.1`                | `0.0.0.0` to listen on the LAN   |
+| `EDAMAME_DATA_DIR`             | `./data`                   | db, uploads, pea dirs            |
+| `EDAMAME_PASSCODE`             | generated                  |                                  |
+| `EDAMAME_AUTH`                 | `on`                       | `off` to disable                 |
+| `EDAMAME_CLAUDE_BIN`           | `claude` on PATH           |                                  |
+| `EDAMAME_CODEX_BIN`            | `codex` on PATH            |                                  |
+| `EDAMAME_DEFAULT_MODEL`        | see below                  |                                  |
+| `EDAMAME_MAX_PEAS`             | 12                         |                                  |
+| `EDAMAME_MAX_CONCURRENT_TURNS` | 2                          |                                  |
+| `EDAMAME_ROTATE_AT_TOKENS`     | 100000                     |                                  |
+| `EDAMAME_CONTAINER_RUNTIME`    | auto (podman first)        |                                  |
+| `EDAMAME_COMPUTER_MEMORY`      | `2g`                       |                                  |
+| `EDAMAME_TELEMETRY`            | `on`                       | `off` rules out sharing          |
+| `EDAMAME_TELEMETRY_KEY`        | the release's, now empty   | see [Problems](#problems)        |
+| `EDAMAME_TELEMETRY_HOST`       | `https://us.i.posthog.com` |                                  |
+| `EDAMAME_UPDATE_CHECK`         | `on`                       | `off`: never looks for a release |
+| `EDAMAME_REPO`                 | `jeffadev/edamame`         | whose releases count             |
 
 New peas run on the model chosen in Settings, else `EDAMAME_DEFAULT_MODEL`, else
 `claude-opus-5-6`. Only when Claude is not signed in and Codex is, that last one

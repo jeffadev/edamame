@@ -15,6 +15,7 @@ import type {
   UpdateMemoryInput,
 } from "@edamame/shared/memories"
 import type { CreatePeaInput, Pea, UpdatePeaInput } from "@edamame/shared/peas"
+import type { Problem, WebProblemInput } from "@edamame/shared/problems"
 import type {
   CreateRoutineInput,
   Routine,
@@ -36,6 +37,7 @@ import type {
   ThreadItem,
   ThreadPage,
 } from "@edamame/shared/thread"
+import type { UpdateStatus } from "@edamame/shared/updates"
 import type { UsagePeriod, UsageSummary } from "@edamame/shared/usage"
 
 import type { OpenScreen } from "./screen-session"
@@ -119,6 +121,16 @@ export interface EdamameApi {
   runRoutine: (routineId: string) => Promise<Routine>
 
   usage: (period: UsagePeriod, peaId?: string) => Promise<UsageSummary>
+
+  /** What went wrong lately, newest first. */
+  problems: () => Promise<Problem[]>
+  clearProblems: () => Promise<void>
+  reportProblem: (input: WebProblemInput) => Promise<void>
+
+  /** Whether a newer edamame is out. */
+  update: () => Promise<UpdateStatus>
+  /** Answers at once; the server restarts when the release is in. */
+  installUpdate: () => Promise<UpdateStatus>
 
   computer: () => Promise<ComputerStatus>
   restartComputer: () => Promise<ComputerStatus>

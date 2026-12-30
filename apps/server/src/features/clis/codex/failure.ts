@@ -58,10 +58,20 @@ function reasonFor({ message, codexErrorInfo: info }: TurnError) {
   return status ? REASONS_BY_STATUS[status] : undefined
 }
 
+/** What Codex calls the error, and the status behind it if there was one. */
+export function errorFacts({ codexErrorInfo: info }: TurnError) {
+  if (typeof info === "string") {
+    return { code: info }
+  }
+  const [code, about] = Object.entries(info ?? {})[0] ?? []
+  return { code, httpStatus: about?.httpStatusCode ?? undefined }
+}
+
 /** Turns what the CLI reported into something a person can act on. */
 export function explainFailure(error: TurnError): Failure {
   const known = reasonFor(error)
-  return known
+  const failure = known
     ? { reason: known, worthRetrying: false }
     : unknownFailure(CODEX_LABEL, error.message)
+  return { ...failure, ...errorFacts(error), detail: error.message }
 }

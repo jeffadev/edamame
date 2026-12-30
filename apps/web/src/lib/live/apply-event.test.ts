@@ -3,9 +3,17 @@ import type { ServerEvent } from "@edamame/shared/events"
 import type { Routine } from "@edamame/shared/routines"
 import { describe, expect, it } from "vitest"
 
-import { activity, message, NOON, pea, PEA_ID } from "@/test/fixtures"
+import { createMockApi } from "@/lib/mock/mock-api"
+import {
+  activity,
+  message,
+  NOON,
+  pea,
+  PEA_ID,
+  updateStatus,
+} from "@/test/fixtures"
 
-import { applyEvent } from "./apply-event"
+import { applyBootstrap, applyEvent } from "./apply-event"
 import { EMPTY_THREAD, INITIAL_LIVE_STATE, type LiveState } from "./state"
 
 const OPEN: LiveState = {
@@ -207,6 +215,30 @@ describe("the computer", () => {
     }
     const state = play(OPEN, { type: "computer.status", computer })
     expect(state.computer).toEqual(computer)
+  })
+})
+
+describe("updates", () => {
+  it("come with the bootstrap, and a server that sends none has none", async () => {
+    const bootstrap = await createMockApi().bootstrap()
+    const update = updateStatus()
+    const told = applyBootstrap(OPEN, { ...bootstrap, update })
+    expect(told.update).toEqual(update)
+    const { update: _none, ...older } = bootstrap
+    expect(applyBootstrap(told, older).update).toBeNull()
+  })
+
+  it("takes the newest status whole", () => {
+    const installing = updateStatus({ state: "installing" })
+    const state = play(
+      { ...OPEN, update: updateStatus() },
+      { type: "update.status", update: installing },
+    )
+    expect(state.update).toEqual(installing)
+    const done = updateStatus({ current: "0.2.0", latest: null })
+    expect(play(state, { type: "update.status", update: done }).update).toEqual(
+      done,
+    )
   })
 })
 

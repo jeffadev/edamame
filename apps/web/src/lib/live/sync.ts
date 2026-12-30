@@ -2,7 +2,7 @@ import type { ServerEvent } from "@edamame/shared/events"
 
 import { isUnauthorized } from "@/lib/api/api-error"
 import { api } from "@/lib/api/client"
-import { checkForUpdate } from "@/lib/app-update"
+import { checkForUpdate, takeNextUpdate } from "@/lib/app-update"
 import { queryClient } from "@/lib/query-client"
 import { QUERY_KEYS } from "@/lib/query-keys"
 
@@ -14,8 +14,18 @@ import { mergeLatestPage } from "./thread-merge"
 const STREAM_GRACE_MS = 2500
 
 let unsubscribe: (() => void) | null = null
-/** Peas and computer events seen while a bootstrap is in flight: they're newer. */
+/** Pea, computer and update events seen while a bootstrap is in flight: they're newer. */
 let sinceBootstrap: ServerEvent[] | null = null
+/** An update was started from this tab, so the restart to come is no surprise. */
+let isUpdateOurs = false
+
+/**
+ * True before asking for the update, as the server may be gone before it
+ * answers. False again if it says no.
+ */
+export function expectRestart(isExpected: boolean) {
+  isUpdateOurs = isExpected
+}
 
 function handleEvent(event: ServerEvent) {
   dispatchEvent(event)
@@ -31,7 +41,14 @@ function handleEvent(event: ServerEvent) {
       queryKey: QUERY_KEYS.memory(event.peaId),
     })
   }
-  if (event.type.startsWith("pea.") || event.type === "computer.status") {
+  if (event.type === "update.status" && event.update.state !== "installing") {
+    isUpdateOurs = false
+  }
+  if (
+    event.type.startsWith("pea.") ||
+    event.type === "computer.status" ||
+    event.type === "update.status"
+  ) {
     sinceBootstrap?.push(event)
   }
 }
@@ -81,6 +98,9 @@ async function resync() {
   try {
     const bootstrap = await api().bootstrap()
     const newer = sinceBootstrap
+    if (bootstrap.update?.state !== "installing") {
+      isUpdateOurs = false
+    }
     useLive.setState((state) => ({
       ...applyBootstrap(state, bootstrap),
       phase: "ready",
@@ -130,7 +150,11 @@ function openStream() {
     onOpen: () => {
       if (hasOpened) {
         // Back after a gap: the server may have been replaced by a newer one.
-        checkForUpdate()
+        if (isUpdateOurs) {
+          takeNextUpdate()
+        } else {
+          checkForUpdate()
+        }
       }
       hasOpened = true
       void resync()

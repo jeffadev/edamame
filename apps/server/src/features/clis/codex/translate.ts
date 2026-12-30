@@ -3,7 +3,7 @@ import { z } from "zod"
 import type { TurnEvent } from "../../engine/cli"
 import type { TokenCounts } from "../../usage/pricing"
 import type { CodexNotification } from "./app-server"
-import { explainFailure, turnErrorSchema } from "./failure"
+import { errorFacts, explainFailure, turnErrorSchema } from "./failure"
 
 /** What Codex may do in a turn. Anything else would be work on the host. */
 const HARMLESS_ITEMS = new Set([
@@ -42,6 +42,11 @@ const usageSchema = z.object({
       outputTokens: z.number(),
     }),
   }),
+})
+
+const retrySchema = z.object({
+  error: turnErrorSchema,
+  willRetry: z.literal(true),
 })
 
 type Item = z.infer<typeof itemSchema>
@@ -120,7 +125,10 @@ export function createTranslator(outputs = new Map<string, string>()) {
       return [{ type: "finished" }]
     }
     const reported = error ?? { message: `The turn was ${status}` }
-    return [{ type: "failed", failure: explainFailure(reported) }]
+    const failure = explainFailure(reported)
+    return [
+      { type: "failed", failure: { ...failure, code: failure.code ?? status } },
+    ]
   }
 
   return function translate({
@@ -143,6 +151,12 @@ export function createTranslator(outputs = new Map<string, string>()) {
         return []
     }
   }
+}
+
+/** Why a request to the model failed that Codex makes again, if it does. */
+export function readRetry({ method, params }: CodexNotification) {
+  const parsed = method === "error" ? retrySchema.safeParse(params) : null
+  return parsed?.success ? errorFacts(parsed.data.error) : null
 }
 
 /** What one request to the model used, when that is what Codex reports. */

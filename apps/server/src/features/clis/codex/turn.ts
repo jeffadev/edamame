@@ -4,7 +4,13 @@ import type { PeaModel } from "@edamame/shared/models"
 import { z } from "zod"
 
 import { errorMessage } from "../../../lib/text"
-import type { CliTool, PromptImage, TurnEvent } from "../../engine/cli"
+import type {
+  CliTool,
+  ConverseRequest,
+  PromptImage,
+  TurnEvent,
+} from "../../engine/cli"
+import type { Failure } from "../../engine/failure"
 import type { UsageService, UsageSource } from "../../usage/service"
 import {
   type AppServer,
@@ -21,7 +27,7 @@ import {
   toDynamicTools,
   toToolResponse,
 } from "./tools"
-import { createTranslator, readUsage } from "./translate"
+import { createTranslator, readRetry, readUsage } from "./translate"
 
 const OK_STATUS = 200
 /** How long Codex gets to write down that a turn was stopped. */
@@ -57,10 +63,11 @@ export interface CodexTurn {
   signal: AbortSignal
   onContextTokens: (tokens: number) => void
   incoming: () => Promise<string | null>
+  onFacts?: ConverseRequest["onFacts"]
 }
 
-function failed(reason: string, worthRetrying: boolean): TurnEvent {
-  return { type: "failed", failure: { reason, worthRetrying } }
+function failed(failure: Failure): TurnEvent {
+  return { type: "failed", failure }
 }
 
 /** One turn, on a Codex process that lives as long as it does. */
@@ -72,10 +79,12 @@ export async function* runCodexTurn(
   const home = await homes.open(turn.homeName)
   const { models } = await homes.configure(home)
   if (!models.includes(model)) {
-    yield failed(
-      "The Codex CLI on this machine does not know that model yet. Update it, or pick another model.",
-      false,
-    )
+    yield failed({
+      reason:
+        "The Codex CLI on this machine does not know that model yet. Update it, or pick another model.",
+      worthRetrying: false,
+      code: "model_unknown_to_cli",
+    })
     return
   }
   const dynamicTools = toDynamicTools(tools)
@@ -85,7 +94,12 @@ export async function* runCodexTurn(
     resume !== null &&
     !(await hasSameTools(home, { sessionId: resume, tools: toolsNow }))
   ) {
-    yield failed("The tools have changed since this session began.", true)
+    yield failed({
+      reason: "The tools have changed since this session began.",
+      worthRetrying: true,
+      code: "tools_changed",
+      isExpected: true,
+    })
     return
   }
 
@@ -94,6 +108,7 @@ export async function* runCodexTurn(
   const translate = createTranslator(outputs)
   let requestStartedAt = Date.now()
   let turnId: string | null = null
+  let retries = 0
 
   function meter(notification: CodexNotification) {
     const used = readUsage(notification)
@@ -113,6 +128,16 @@ export async function* runCodexTurn(
 
   function onNotification(notification: CodexNotification) {
     meter(notification)
+    const retry = readRetry(notification)
+    if (retry) {
+      retries += 1
+      const { code, httpStatus } = retry
+      turn.onFacts?.({
+        retries,
+        ...(code === undefined ? {} : { retryCode: code }),
+        ...(httpStatus === undefined ? {} : { httpStatus }),
+      })
+    }
     const events = translate(notification)
     queue.push(events)
     if (notification.method === "turn/completed") {
@@ -181,7 +206,8 @@ export async function* runCodexTurn(
       key: line.key,
       onNotification,
       onRequest,
-      onExit: (error) => {
+      onExit: (error, facts) => {
+        turn.onFacts?.(facts)
         queue.end(error)
       },
     })

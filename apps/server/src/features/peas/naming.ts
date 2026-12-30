@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { parseJsonReply } from "../../lib/json-reply"
 import { errorMessage } from "../../lib/text"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { Clis } from "../engine/clis"
 
 const HUES = 360
@@ -96,7 +97,7 @@ export function fallbackIdentity(taken: string[]): Identity {
   }
 }
 
-export function createNaming(clis: Clis) {
+export function createNaming(clis: Clis, report: ReportProblem) {
   /** Fills in whatever the caller did not choose. Never throws. */
   return async function inventIdentity(
     peaId: string,
@@ -128,6 +129,8 @@ export function createNaming(clis: Clis) {
         : identity
     } catch (error) {
       console.error("Could not invent a pea:", errorMessage(error))
+      const where = "peas.naming"
+      report({ kind: "internal_error", where, error, peaId })
       return fallbackIdentity(taken)
     }
   }

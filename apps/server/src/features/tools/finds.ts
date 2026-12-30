@@ -31,7 +31,7 @@ const findInput = z.object({
 
 export function createFindsTools(
   ctx: ToolContext,
-  { attachments, computer, thread }: ToolDeps,
+  { attachments, computer, thread, report }: ToolDeps,
 ) {
   const { pea, turnId, signal } = ctx
 
@@ -43,6 +43,15 @@ export function createFindsTools(
       )
     } catch (error) {
       console.warn("No pictures for the finds:", errorMessage(error))
+      report({
+        kind: "internal_error",
+        where: "tools.finds",
+        level: "warning",
+        error,
+        context: { tool: "show_finds" },
+        peaId: pea.id,
+        turnId,
+      })
       return []
     }
   }

@@ -200,13 +200,13 @@ describe("a text sent while a pea works", () => {
     expect(s.prompts()[1]).toContain("how is it going?")
   })
 
-  it("is not answered twice when the pea replied before it was stopped", async () => {
+  it("is not answered twice when the pea texted back before it was stopped", async () => {
     const s = await setup()
     const replied = Promise.withResolvers<undefined>()
     s.whileWorking(
       () => s.send("what time is it?"),
       async function* (request) {
-        yield* say("noon")
+        yield* useTool("text_user", { text: "noon" }, "Sent. Carry on.")
         replied.resolve(undefined)
         await new Promise((resolve) => {
           request.abort.signal.addEventListener("abort", resolve)

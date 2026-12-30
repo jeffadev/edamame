@@ -190,6 +190,20 @@ async function sproutShots(page: Page, shoot: Shoot) {
   await shoot("sprout-hello")
 }
 
+/** A newer release: the button in the corner, its sheet, and the one to type. */
+async function updateShots(page: Page, shoot: Shoot) {
+  const button = page.getByRole("button", { name: "Update edamame" })
+  await visit(page, "/?update")
+  await shoot("update-button")
+  await button.click()
+  await page.waitForTimeout(800)
+  await shoot("update-sheet")
+  await visit(page, "/?update=manual")
+  await button.click()
+  await page.waitForTimeout(800)
+  await shoot("update-manual")
+}
+
 async function visit(page: Page, path: string) {
   await page.goto(`${BASE}${path}`)
   await page.waitForTimeout(1600)
@@ -243,10 +257,13 @@ async function everydayShots(page: Page, shoot: Shoot) {
   await shoot("usage")
   await screenShots(page, shoot)
   await loginShots(page, shoot)
+  await updateShots(page, shoot)
 }
 
 /** Only the settings screens, for when nothing else changed. */
 const IS_SETTINGS_ONLY = process.argv.includes("--settings")
+/** Only the update button and its sheets. */
+const IS_UPDATE_ONLY = process.argv.includes("--update")
 
 async function shootDevice(device: Device) {
   const browser = await launchBrowser()
@@ -262,6 +279,11 @@ async function shootDevice(device: Device) {
   })
   const shoot: Shoot = async (name) => {
     await page.screenshot({ path: resolve(OUT_DIR, `${device}-${name}.png`) })
+  }
+  if (IS_UPDATE_ONLY) {
+    await updateShots(page, shoot)
+    await browser.close()
+    return
   }
   if (!IS_SETTINGS_ONLY) {
     await everydayShots(page, shoot)

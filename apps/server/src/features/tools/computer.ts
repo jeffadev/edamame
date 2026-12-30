@@ -2,6 +2,7 @@ import { posix } from "node:path"
 
 import { z } from "zod"
 
+import { AppError } from "../../lib/errors"
 import { trimMiddle } from "../../lib/text"
 import { MAX_FILE_BYTES } from "../attachments/service"
 import { computerHome } from "../computer/service"
@@ -82,7 +83,11 @@ export function createComputerTools(ctx: ToolContext, deps: ToolDeps) {
           { timeoutSeconds: FILE_TIMEOUT_SECONDS, signal },
         )
         if (result.exitCode !== 0) {
-          throw new Error(result.output.trim() || "Could not read that file")
+          throw new AppError(
+            422,
+            "COMPUTER_FILE",
+            result.output.trim() || "Could not read that file",
+          )
         }
         return trimMiddle(result.output, OUTPUT_CHARS) || "(empty)"
       },

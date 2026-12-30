@@ -35,19 +35,11 @@ export interface ThreadDeps {
 
 /** The one place that writes to threads and announces it. */
 export function createThreadService({ repo, peas, roster, bus }: ThreadDeps) {
-  /** Text of bubbles still streaming, which the database does not have yet. */
-  const live = new Map<string, string>()
-
-  function toItem(row: ThreadRow) {
-    const text = live.get(row.id)
-    return toThreadItem(text === undefined ? row : { ...row, text })
-  }
-
   function announce(
     row: ThreadRow,
     type: "thread.item" | "thread.item.updated",
   ) {
-    const item = toItem(row)
+    const item = toThreadItem(row)
     bus.publish({ type, peaId: row.peaId, item })
     return item
   }
@@ -104,7 +96,7 @@ export function createThreadService({ repo, peas, roster, bus }: ThreadDeps) {
     ): Promise<ThreadPage> {
       await roster.require(peaId)
       const rows = await repo.page(peaId, before, limit + 1)
-      const items = rows.slice(-limit).map(toItem)
+      const items = rows.slice(-limit).map(toThreadItem)
       return {
         items,
         nextBefore: rows.length > limit ? (items[0]?.seq ?? null) : null,
@@ -187,7 +179,7 @@ export function createThreadService({ repo, peas, roster, bus }: ThreadDeps) {
       if (!row) {
         throw new NotFoundError("Message")
       }
-      return { item: toItem(row), changed: false }
+      return { item: toThreadItem(row), changed: false }
     },
 
     async setLogin(messageId: string, login: LoginRequest) {
@@ -206,7 +198,7 @@ export function createThreadService({ repo, peas, roster, bus }: ThreadDeps) {
       return item
     },
 
-    /** A whole message at once: a file, or a text sent with a tool. */
+    /** A text of the pea, or a file it sends. Always whole, never as it is written. */
     async addPeaMessage(
       peaId: string,
       turnId: string,
@@ -242,41 +234,6 @@ export function createThreadService({ repo, peas, roster, bus }: ThreadDeps) {
         attachments,
       })
       await setLastMessage(row, true)
-    },
-
-    async openBubble(peaId: string, turnId: string) {
-      const { row } = await add({
-        peaId,
-        turnId,
-        type: "message",
-        role: "pea",
-        status: "streaming",
-      })
-      live.set(row.id, "")
-      return row.id
-    },
-
-    appendBubble(peaId: string, messageId: string, delta: string) {
-      live.set(messageId, (live.get(messageId) ?? "") + delta)
-      bus.publish({ type: "message.delta", peaId, messageId, delta })
-    },
-
-    /** Saves the text so far, in case the server dies mid-bubble. */
-    async saveBubble(messageId: string) {
-      const text = live.get(messageId)
-      if (text !== undefined) {
-        await repo.update(messageId, { text })
-      }
-    },
-
-    async closeBubble(messageId: string, status: "complete" | "stopped") {
-      const text = live.get(messageId) ?? ""
-      const row = await repo.update(messageId, { text, status })
-      live.delete(messageId)
-      if (row) {
-        announce(row, "thread.item.updated")
-        await setLastMessage(row, true)
-      }
     },
 
     async startActivity(

@@ -7,9 +7,10 @@ import { AppError } from "../../lib/errors"
 import type { EventBus } from "../../lib/event-bus"
 import { newId } from "../../lib/ids"
 import { errorMessage, trimMiddle } from "../../lib/text"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { PeaRow } from "../peas/table"
 import { COMPUTER_CONTAINER, createContainer } from "./container"
-import { execInComputer, type ExecResult } from "./exec"
+import { execInComputer, type ExecResult, statusOf } from "./exec"
 import { type DetailsEntry, fillDetailsForm } from "./fill-details"
 import { ComputerUnavailableError, createComputerLifecycle } from "./lifecycle"
 import {
@@ -46,6 +47,7 @@ export interface ComputerDeps {
   config: Config
   commands: ComputerCommandsRepository
   bus: EventBus
+  report: ReportProblem
 }
 
 export function computerHome(pea: Pick<PeaRow, "slug">) {
@@ -58,14 +60,12 @@ export function computerUploadPath(file: { id: string; name: string }) {
   return `${UPLOADS_DIR}/${file.id.slice(-8)}-${name}`
 }
 
-function statusOf(result: ExecResult): ComputerCommand["status"] {
-  if (result.timedOut) {
-    return "timeout"
-  }
-  return result.exitCode === 0 && !result.cancelled ? "ok" : "error"
-}
-
-export function createComputerService({ config, commands, bus }: ComputerDeps) {
+export function createComputerService({
+  config,
+  commands,
+  bus,
+  report,
+}: ComputerDeps) {
   const runtime = findRuntime(config.containerRuntime)
   const container =
     runtime &&
@@ -74,7 +74,7 @@ export function createComputerService({ config, commands, bus }: ComputerDeps) {
       serverPort: config.port,
       ownScope: config.isSystemdService,
     })
-  const lifecycle = createComputerLifecycle(runtime, container, bus)
+  const lifecycle = createComputerLifecycle(runtime, container, bus, report)
   const lease = createScreenLease((peaId) => {
     lifecycle.setScreenUser(peaId)
   })
@@ -159,12 +159,14 @@ export function createComputerService({ config, commands, bus }: ComputerDeps) {
     warmUp() {
       ready().catch((error: unknown) => {
         console.error("The computer is not available:", errorMessage(error))
+        report({ kind: "internal_error", where: "computer.start", error })
       })
     },
 
     restart(): ComputerStatus {
       lifecycle.restart().catch((error: unknown) => {
         console.error("Could not restart the computer:", errorMessage(error))
+        report({ kind: "internal_error", where: "computer.restart", error })
       })
       return { ...lifecycle.current(), state: "starting" }
     },

@@ -1,3 +1,4 @@
+import type { ComputerCommand } from "@edamame/shared/computer"
 import { z } from "zod"
 
 import { COMPUTER_CONTAINER } from "./container"
@@ -16,6 +17,14 @@ const resultSchema = z.object({
   output: z.string(),
 })
 export type ExecResult = z.infer<typeof resultSchema>
+
+/** How it ended, for the record. */
+export function statusOf(result: ExecResult): ComputerCommand["status"] {
+  if (result.timedOut) {
+    return "timeout"
+  }
+  return result.exitCode === 0 && !result.cancelled ? "ok" : "error"
+}
 
 export interface ExecRequest {
   command: string

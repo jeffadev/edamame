@@ -6,6 +6,7 @@ import type { CardsService } from "./features/cards/service"
 import type { CodexGateway } from "./features/clis/codex/gateway"
 import type { ComputerService } from "./features/computer/service"
 import type { DetailsService } from "./features/details/service"
+import type { DiagnosticsService } from "./features/diagnostics/service"
 import type { Clis } from "./features/engine/clis"
 import type { Engine } from "./features/engine/engine"
 import type { LoginRequests } from "./features/logins/requests"
@@ -18,6 +19,7 @@ import type { SettingsService } from "./features/settings/service"
 import type { FinishHelp } from "./features/thread/help"
 import type { SendMessage } from "./features/thread/messages"
 import type { ThreadService } from "./features/thread/service"
+import type { UpdateService } from "./features/updates/service"
 import type { UsageProxy } from "./features/usage/proxy"
 import type { UsageService } from "./features/usage/service"
 import type { EventBus } from "./lib/event-bus"
@@ -47,6 +49,8 @@ export interface AppDeps {
   memory: MemoryService
   routines: RoutinesService
   usage: UsageService
+  diagnostics: DiagnosticsService
+  updates: UpdateService
   proxy: UsageProxy
   codexGateway: CodexGateway
   computer: ComputerService

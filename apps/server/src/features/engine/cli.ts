@@ -18,6 +18,8 @@ export type ToolContent =
 export interface ToolResult {
   content: ToolContent[]
   isError: boolean
+  /** What was thrown, when that was a bug and not an answer for the pea. */
+  crash?: unknown
 }
 
 /** One of the pea's tools. How it is offered to the model is up to the CLI. */
@@ -43,6 +45,38 @@ export type TurnEvent =
   | { type: "finished" }
   | { type: "failed"; failure: Failure }
 
+export const TURN_EVENT_TYPES = [
+  "session",
+  "text",
+  "text_end",
+  "step_end",
+  "tool_start",
+  "tool_end",
+  "finished",
+  "failed",
+] as const satisfies TurnEvent["type"][]
+
+/**
+ * What a CLI can tell about how a turn went, for when it goes wrong. All of
+ * it is optional, and none of it is content.
+ */
+export interface CliFacts {
+  /** The last of what it wrote to its error output. Stays on this machine. */
+  stderr?: string
+  /** Of the CLI's process. Killed by a signal, it is 128 and its number. */
+  exitCode?: number
+  steps?: number
+  /** Its own words for why the model and the turn stopped. */
+  stopReason?: string
+  endReason?: string
+  /** It called the turn done, although something cut it short. */
+  wasCutShort?: boolean
+  /** Failed requests to the model it tried again, and why the last failed. */
+  retries?: number
+  retryCode?: string
+  httpStatus?: number
+}
+
 export interface ConverseRequest {
   pea: PeaRow
   turnId: string
@@ -56,6 +90,8 @@ export interface ConverseRequest {
   abort: AbortController
   /** The size of the live context, after each request to the model. */
   onContextTokens: (tokens: number) => void
+  /** Call it whenever there is something to tell; later facts add to earlier. */
+  onFacts?: (facts: CliFacts) => void
   /**
    * What the user sent since this turn last looked, written for the pea, or
    * null. Call it after each tool step, and only when the answer is certain

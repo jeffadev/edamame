@@ -6,7 +6,12 @@ import { describe, expect, it, spyOn } from "bun:test"
 import { z } from "zod"
 
 import { writeFakeCodex } from "../../../test/fake-codex"
-import type { CliTool, ConverseRequest, TurnEvent } from "../../engine/cli"
+import type {
+  CliFacts,
+  CliTool,
+  ConverseRequest,
+  TurnEvent,
+} from "../../engine/cli"
 import type { PeaRow } from "../../peas/table"
 import { createCodexCli } from "./cli"
 import { createCodexGateway } from "./gateway"
@@ -157,6 +162,23 @@ describe("the Codex CLI", () => {
     expect(await converse("shell").catch(String)).toContain(
       "Refusing to run: Codex used its own commandExecution",
     )
+  })
+
+  it("tells what it knows when Codex dies", async () => {
+    const { converse } = await setup()
+    let facts: CliFacts = {}
+    const onFacts = (more: CliFacts) => {
+      facts = { ...facts, ...more }
+    }
+    const error = await converse("crash", { onFacts }).catch(String)
+    expect(error).toContain("Codex stopped early")
+    expect(facts).toEqual({
+      retries: 1,
+      retryCode: "responseStreamDisconnected",
+      httpStatus: 502,
+      exitCode: 3,
+      stderr: "out of memory\n",
+    })
   })
 
   it("stops when asked to", async () => {

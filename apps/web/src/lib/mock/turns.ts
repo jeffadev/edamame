@@ -6,7 +6,7 @@ import type { MockWorld } from "./world"
 
 const THINK_MS = 1500
 const BETWEEN_BUBBLES_MS = 550
-const CHUNK_MS = 55
+const WORD_MS = 55
 const WORD_PATTERN = /\S+\s*/g
 const BUBBLE_BREAK = /\n\n(?![-\d])/
 
@@ -81,42 +81,20 @@ export class MockTurns {
     }
   }
 
+  /** Typing dots for as long as it would take, then the whole text at once. */
   private async typeBubble(peaId: string, text: string, signal: AbortSignal) {
     this.world.patchPea(peaId, { status: "typing", statusDetail: null })
-    const item = messageItem(peaId, {
-      role: "pea",
-      text: "",
-      status: "streaming",
-    })
+    const words = text.match(WORD_PATTERN) ?? []
+    await pause(words.length * WORD_MS, signal)
+    const item = messageItem(peaId, { role: "pea", text })
     if (item.type !== "message") {
       return
     }
     this.world.putItem(peaId, item)
-    let typed = ""
-    const finish = (status: "complete" | "stopped") => {
-      const message = { ...item.message, text: typed, status }
-      this.world.putItem(peaId, { ...item, message })
-      this.world.patchPea(peaId, {
-        lastMessage: { text: typed, role: "pea", createdAt: message.createdAt },
-        unreadCount: this.world.getPea(peaId).unreadCount + 1,
-      })
-    }
-    try {
-      for (const delta of text.match(WORD_PATTERN) ?? []) {
-        await pause(CHUNK_MS, signal)
-        typed += delta
-        this.world.emit({
-          type: "message.delta",
-          peaId,
-          messageId: item.message.id,
-          delta,
-        })
-      }
-      finish("complete")
-    } catch (error) {
-      finish("stopped")
-      throw error
-    }
+    this.world.patchPea(peaId, {
+      lastMessage: { text, role: "pea", createdAt: item.message.createdAt },
+      unreadCount: this.world.getPea(peaId).unreadCount + 1,
+    })
   }
 
   private async useTool(peaId: string, step: ToolStep, signal: AbortSignal) {

@@ -74,7 +74,22 @@ function body(code: string, message: string, details?: unknown): ErrorBody {
   }
 }
 
-export function handleError(err: Error, c: Context) {
+export function createErrorHandler(
+  /** Told of errors nobody planned for. */
+  onUnexpected: (error: Error, c: Context) => void,
+) {
+  return (err: Error, c: Context) => {
+    const response = expectedError(err, c)
+    if (response) {
+      return response
+    }
+    console.error(err)
+    onUnexpected(err, c)
+    return c.json(body("INTERNAL", "Internal server error"), 500)
+  }
+}
+
+function expectedError(err: Error, c: Context) {
   if (err instanceof AppError) {
     return c.json(body(err.code, err.message, err.details), err.status)
   }
@@ -85,8 +100,7 @@ export function handleError(err: Error, c: Context) {
       err.status,
     )
   }
-  console.error(err)
-  return c.json(body("INTERNAL", "Internal server error"), 500)
+  return null
 }
 
 export function handleNotFound(c: Context) {

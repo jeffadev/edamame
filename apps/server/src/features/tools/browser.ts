@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { AppError } from "../../lib/errors"
 import { trimMiddle } from "../../lib/text"
 import type { ToolContext } from "../engine/turn"
 import { shellQuote } from "./computer"
@@ -29,7 +30,11 @@ export function createBrowserTools(
         })
         if (result.exitCode !== 0) {
           const reason = result.output.trim()
-          throw new Error(reason || "The page did not load in time")
+          throw new AppError(
+            422,
+            "BROWSER_READ",
+            reason || "The page did not load in time",
+          )
         }
         return trimMiddle(result.output, PAGE_CHARS)
       },

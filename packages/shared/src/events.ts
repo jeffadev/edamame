@@ -4,6 +4,7 @@ import { peaSchema } from "./peas.ts"
 import { computerCommandSchema, computerStatusSchema } from "./computer.ts"
 import { routineSchema } from "./routines.ts"
 import { threadItemSchema } from "./thread.ts"
+import { updateStatusSchema } from "./updates.ts"
 
 /**
  * Everything the server pushes over the single SSE stream (GET /api/events).
@@ -59,6 +60,9 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     type: z.literal("computer.command"),
     command: computerCommandSchema,
   }),
+
+  /** A newer release was found, is being installed, or did not go in. */
+  z.object({ type: z.literal("update.status"), update: updateStatusSchema }),
 ])
 export type ServerEvent = z.infer<typeof serverEventSchema>
 

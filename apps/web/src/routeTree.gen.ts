@@ -14,6 +14,7 @@ import { Route as UsageRouteImport } from './routes/usage'
 import { Route as PPeaIdRouteImport } from './routes/p.$peaId'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsKeychainRouteImport } from './routes/settings.keychain'
+import { Route as SettingsProblemsRouteImport } from './routes/settings.problems'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,12 +41,18 @@ const SettingsKeychainRoute = SettingsKeychainRouteImport.update({
   path: '/settings/keychain',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsProblemsRoute = SettingsProblemsRouteImport.update({
+  id: '/settings/problems',
+  path: '/settings/problems',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/usage': typeof UsageRoute
   '/p/$peaId': typeof PPeaIdRoute
   '/settings/keychain': typeof SettingsKeychainRoute
+  '/settings/problems': typeof SettingsProblemsRoute
   '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/usage': typeof UsageRoute
   '/p/$peaId': typeof PPeaIdRoute
   '/settings/keychain': typeof SettingsKeychainRoute
+  '/settings/problems': typeof SettingsProblemsRoute
   '/settings': typeof SettingsIndexRoute
 }
 export interface FileRoutesById {
@@ -61,19 +69,33 @@ export interface FileRoutesById {
   '/usage': typeof UsageRoute
   '/p/$peaId': typeof PPeaIdRoute
   '/settings/keychain': typeof SettingsKeychainRoute
+  '/settings/problems': typeof SettingsProblemsRoute
   '/settings/': typeof SettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/usage' | '/p/$peaId' | '/settings/keychain' | '/settings/'
+  fullPaths:
+    | '/'
+    | '/usage'
+    | '/p/$peaId'
+    | '/settings/keychain'
+    | '/settings/problems'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/usage' | '/p/$peaId' | '/settings/keychain' | '/settings'
+  to:
+    | '/'
+    | '/usage'
+    | '/p/$peaId'
+    | '/settings/keychain'
+    | '/settings/problems'
+    | '/settings'
   id:
     | '__root__'
     | '/'
     | '/usage'
     | '/p/$peaId'
     | '/settings/keychain'
+    | '/settings/problems'
     | '/settings/'
   fileRoutesById: FileRoutesById
 }
@@ -82,6 +104,7 @@ export interface RootRouteChildren {
   UsageRoute: typeof UsageRoute
   PPeaIdRoute: typeof PPeaIdRoute
   SettingsKeychainRoute: typeof SettingsKeychainRoute
+  SettingsProblemsRoute: typeof SettingsProblemsRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
@@ -122,6 +145,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsKeychainRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/problems': {
+      id: '/settings/problems'
+      path: '/settings/problems'
+      fullPath: '/settings/problems'
+      preLoaderRoute: typeof SettingsProblemsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -130,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   UsageRoute: UsageRoute,
   PPeaIdRoute: PPeaIdRoute,
   SettingsKeychainRoute: SettingsKeychainRoute,
+  SettingsProblemsRoute: SettingsProblemsRoute,
   SettingsIndexRoute: SettingsIndexRoute,
 }
 export const routeTree = rootRouteImport

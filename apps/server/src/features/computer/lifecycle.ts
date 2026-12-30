@@ -3,6 +3,7 @@ import type { ComputerStatus } from "@edamame/shared/computer"
 import { AppError } from "../../lib/errors"
 import type { EventBus } from "../../lib/event-bus"
 import { clip, errorMessage } from "../../lib/text"
+import type { ReportProblem } from "../diagnostics/problem"
 import type { Container } from "./container"
 import { COMPUTER_IMAGE } from "./container"
 import { RUNTIME_IN_VM, type RuntimeName } from "./runtime"
@@ -42,6 +43,7 @@ export function createComputerLifecycle(
   runtime: RuntimeName | null,
   container: Container | null,
   bus: EventBus,
+  report: ReportProblem,
 ) {
   let status = initialStatus(runtime)
   let bringingUp: Promise<void> | null = null
@@ -228,6 +230,8 @@ export function createComputerLifecycle(
               "Could not measure the computer:",
               errorMessage(error),
             )
+            const where = "computer.measure"
+            report({ kind: "internal_error", where, error })
           })
           .finally(() => {
             measuredAt = Date.now()

@@ -28,23 +28,28 @@ image in the background, which takes a few minutes on a Pi.
 
 Empty values count as unset. Relative paths start at the working directory.
 
-| Var                            | Default                                      |                                                                                     |
-| ------------------------------ | -------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `PORT`                         | 7327                                         |                                                                                     |
-| `HOST`                         | `127.0.0.1`                                  | `0.0.0.0` listens on the LAN too                                                    |
-| `EDAMAME_DATA_DIR`             | `<repo>/data`                                | all state: db, uploads, pea folders, passcode, keys                                 |
-| `EDAMAME_WEB_DIST`             | `<repo>/apps/web/dist`                       | the built web app                                                                   |
-| `EDAMAME_PASSCODE`             | generated                                    | changing it signs every browser out                                                 |
-| `EDAMAME_AUTH`                 | `on`                                         | `off` lets anyone in who can reach the port                                         |
-| `EDAMAME_CLAUDE_BIN`           | `claude` on PATH, else `~/.local/bin/claude` |                                                                                     |
-| `EDAMAME_CODEX_BIN`            | `codex` on PATH, else `~/.local/bin/codex`   |                                                                                     |
-| `EDAMAME_DEFAULT_MODEL`        | `claude-opus-5-6`                            | for new peas, until changed in Settings; `gpt-6.2-sol` when only Codex is signed in |
-| `EDAMAME_MAX_PEAS`             | 12                                           |                                                                                     |
-| `EDAMAME_MAX_CONCURRENT_TURNS` | 2                                            |                                                                                     |
-| `EDAMAME_PEA_ANSWER_SECONDS`   | 600                                          | how long a pea waits for another one to answer                                      |
-| `EDAMAME_ROTATE_AT_TOKENS`     | 100000                                       | context size that triggers a rollover                                               |
-| `EDAMAME_CONTAINER_RUNTIME`    | podman, else docker                          | only podman is tested                                                               |
-| `EDAMAME_COMPUTER_MEMORY`      | `2g`                                         | used when the container is created                                                  |
+| Var                            | Default                                      |                                                                                        |
+| ------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `PORT`                         | 7327                                         |                                                                                        |
+| `HOST`                         | `127.0.0.1`                                  | `0.0.0.0` listens on the LAN too                                                       |
+| `EDAMAME_DATA_DIR`             | `<repo>/data`                                | all state: db, uploads, pea folders, passcode, keys                                    |
+| `EDAMAME_WEB_DIST`             | `<repo>/apps/web/dist`                       | the built web app                                                                      |
+| `EDAMAME_PASSCODE`             | generated                                    | changing it signs every browser out                                                    |
+| `EDAMAME_AUTH`                 | `on`                                         | `off` lets anyone in who can reach the port                                            |
+| `EDAMAME_CLAUDE_BIN`           | `claude` on PATH, else `~/.local/bin/claude` |                                                                                        |
+| `EDAMAME_CODEX_BIN`            | `codex` on PATH, else `~/.local/bin/codex`   |                                                                                        |
+| `EDAMAME_DEFAULT_MODEL`        | `claude-opus-5-6`                            | for new peas, until changed in Settings; `gpt-6.2-sol` when only Codex is signed in    |
+| `EDAMAME_MAX_PEAS`             | 12                                           |                                                                                        |
+| `EDAMAME_MAX_CONCURRENT_TURNS` | 2                                            |                                                                                        |
+| `EDAMAME_PEA_ANSWER_SECONDS`   | 600                                          | how long a pea waits for another one to answer                                         |
+| `EDAMAME_ROTATE_AT_TOKENS`     | 100000                                       | context size that triggers a rollover                                                  |
+| `EDAMAME_CONTAINER_RUNTIME`    | podman, else docker                          | only podman is tested                                                                  |
+| `EDAMAME_COMPUTER_MEMORY`      | `2g`                                         | used when the container is created                                                     |
+| `EDAMAME_TELEMETRY`            | `on`                                         | `off`: problem reports cannot be shared, whatever the setting in the app says          |
+| `EDAMAME_TELEMETRY_KEY`        | the release's, now empty                     | key of the PostHog project that shared reports go to; without one there is no sharing  |
+| `EDAMAME_TELEMETRY_HOST`       | `https://us.i.posthog.com`                   | where that project takes events                                                        |
+| `EDAMAME_UPDATE_CHECK`         | `on`                                         | `off`: never asks GitHub whether there is a newer release, so the app never offers one |
+| `EDAMAME_REPO`                 | `jeffadev/edamame`                           | the repository whose releases count, for a fork; `deploy/install.sh` reads it too      |
 
 Two things live outside the data folder, because their tools own them: the
 CLI's session files (`~/.claude/projects/`, a cache that can be lost safely;
