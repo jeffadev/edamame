@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Source of truth: deploy/launchd in the edamame repo. Installed by
+     deploy/activate.sh; edits to the installed copy are overwritten. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>edamame.podman-machine</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>@HOME@/.local/share/edamame/current/deploy/launchd/start-podman-machine.sh</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- The VM is started by this job and has to outlive it. That is also why
+       edamame does not start it: the VM would die with every restart. -->
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+</dict>
+</plist>

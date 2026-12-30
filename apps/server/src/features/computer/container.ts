@@ -8,6 +8,7 @@ import { type RunOptions, runRuntime, type RuntimeName } from "./runtime"
 export const COMPUTER_CONTAINER = "edamame-computer"
 export const COMPUTER_IMAGE = "localhost/edamame-computer:latest"
 const IMAGE_DIR = join(REPO_ROOT, "computer")
+const REACH_TIMEOUT_MS = 15_000
 const BUILD_TIMEOUT_MS = 90 * 60_000
 /** Says which sources an image was built from. */
 const SOURCE_LABEL = "edamame.source"
@@ -92,6 +93,14 @@ export function createContainer(
   }
 
   return {
+    /** Whether podman answers at all. On a Mac it needs its VM for that. */
+    async isReachable() {
+      const { ok } = await runRuntime(runtime, ["info"], {
+        timeoutMs: REACH_TIMEOUT_MS,
+      })
+      return ok
+    },
+
     async inspect() {
       const { ok, stdout } = await runRuntime(runtime, [
         "container",
@@ -217,6 +226,8 @@ export function createContainer(
           "run",
           "--rm",
           "-i",
+          // SELinux, as in the VM on a Mac, may keep a container from nftables.
+          ...["--security-opt", "label=disable"],
           ...["--network", `container:${COMPUTER_CONTAINER}`],
           ...["--cap-drop", "ALL"],
           ...["--cap-add", "NET_ADMIN"],

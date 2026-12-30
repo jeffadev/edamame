@@ -415,11 +415,24 @@ anything. Peas live on the host (in the app, in the conversation).
 - **Outlives the server:** under systemd the container is started in its own
   scope (`systemd-run --user --scope`), so restarting the service does not kill
   its network helper. At start the server checks that a running container
-  still has a network interface besides loopback and restarts it if not.
+  still has a network interface besides loopback and restarts it if not. On a
+  Mac the container and its helpers are in Podman's VM, out of reach of
+  restarts.
 - **No host access:** no host mounts beyond the volumes, no host network
   mode, no published ports, no secrets in its environment. A firewall loaded
   from outside keeps it from the host, the home network and the tailnet. It
-  must not be able to reach the server's port or the usage proxy.
+  must not be able to reach the server's port or the usage proxy. If the
+  firewall cannot be loaded, the computer is stopped. IPv6 is off altogether:
+  devices at home often have public IPv6 addresses, which look like any other.
+- **On a Mac** the container runs in the _Podman machine_, a Linux VM, and every
+  `podman` command goes there over SSH. The same firewall holds, one step further
+  in. What the VM can reach of the Mac and beyond goes through `gvproxy`, a
+  process on the Mac, and its special addresses are private ones, which the
+  firewall rejects: `192.168.127.254` (`host.containers.internal`) leads to the
+  Mac's own loopback, and `192.168.127.1:80` lets a caller publish ports on the
+  Mac. A VM that runs containers as root is no use: `pasta` refuses that. The
+  machine that installing edamame makes shares no folders of the Mac; one that is already
+  there usually shares `/Users`, which the container does not see.
 - **Shell:** `podman exec` with a timeout that really kills the process tree.
   Every command is recorded (`ComputerCommand`) and pushed as a
   `computer.command` event at start and end.
@@ -652,13 +665,43 @@ proxy route is exempt from the cookie and guarded as described above.
 
 ## Hosting
 
-Made for a small always-on Linux machine at home; it is developed on a Raspberry
-Pi with 8 GB. A systemd user unit (`deploy/edamame.service`, installed by
-`deploy/deploy.sh`) runs one Bun process bound to `127.0.0.1`. From there it is
+Made for a small always-on machine at home, with Linux or macOS; it is developed
+on a Raspberry Pi with 8 GB, and the macOS side was written without a Mac.
+Installing it sets up a service of the user that runs one Bun process bound
+to `127.0.0.1`: a systemd user unit (`deploy/edamame.service`) or a LaunchAgent
+(`deploy/launchd/edamame.plist`). From there it is
 published over HTTPS to a tailnet by `tailscale serve`, put behind another
 HTTPS proxy, or, with `deploy.sh --lan`, bound to the local network over plain
 HTTP. Releases live in `~/.local/share/edamame/releases`, state in
 `~/.local/share/edamame/data`, settings in `~/.local/share/edamame/edamame.env`.
+
+- **Two ways to install.** `deploy/install.sh` gets a release from GitHub, for
+  people who only want to use edamame. `deploy/deploy.sh` builds a clone. Both
+  make a folder in `releases/` and leave the rest to `deploy/activate.sh`, which
+  switches to it, starts the service and publishes it to the tailnet.
+- **A release** (`deploy/package.sh`, run by `.github/workflows/release.yml` for a
+  tag such as `v0.2.0`) is one archive for every platform, with the web app
+  built. `install.sh` adds the Bun it was built with and the server's
+  dependencies, both from npm and checked against hashes in the archive. They are
+  not in the archive because the Claude Agent SDK may not be passed on.
+- **The passcode** is not printed by the scripts, except by `edamame passcode`:
+  many people let an AI agent install edamame, and it reads what they print.
+- **The scripts** in `deploy/` run on the bash 3.2 and BSD tools of macOS and on
+  Linux. Installing checks first and changes nothing when something it cannot do
+  without is missing. A missing CLI or Podman is only a warning.
+- **`edamame`**, linked into `~/.local/bin`, looks after the installation:
+  status, logs, doctor, update, backup, uninstall. `doctor` runs the same checks
+  (`deploy/lib/checks.sh`) and those that need a running server.
+- **A LaunchAgent, not a LaunchDaemon.** The Claude CLI keeps its login in the
+  Keychain, and Podman's machine belongs to the user: both need the user's
+  session. The price is that somebody has to be logged in on the Mac.
+- **launchd is not systemd.** It has no environment file and no journal, so
+  `deploy/launchd/start-edamame.sh` reads `edamame.env` and writes to
+  `~/.local/share/edamame/logs`, starting a new log at 5 MB.
+- **The Podman machine** has an agent of its own (`edamame.podman-machine`), which
+  starts it at login. launchd kills what a job leaves behind; this one is told
+  not to, so the VM outlives it, and restarting edamame never touches the VM. The
+  server waits up to three minutes for the VM before it gives up.
 
 ## Web app
 

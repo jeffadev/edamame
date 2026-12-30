@@ -1,7 +1,6 @@
-import { homedir } from "node:os"
-import { delimiter, dirname } from "node:path"
+import { homedir, userInfo } from "node:os"
 
-const SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin"
+import { cliPath } from "./cli-path"
 
 /**
  * In a long turn the CLI tells the model that "the user hasn't heard from you in
@@ -20,10 +19,15 @@ const NO_PROGRESS_REMINDERS = {
  * server may run inside a Claude Code session whose CLAUDE* variables (or
  * somebody's API key) must not leak into a pea.
  */
-export function claudeEnv(baseUrl?: string): Record<string, string> {
+export function claudeEnv(
+  baseUrl?: string,
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string> {
   return {
     HOME: homedir(),
-    PATH: [dirname(process.execPath), SYSTEM_PATH].join(delimiter),
+    PATH: cliPath(platform),
+    // On a Mac its login is in the Keychain, under the name of the user.
+    ...(platform === "darwin" ? { USER: userInfo().username } : {}),
     // Only what a turn needs goes out: no usage statistics, no crash reports.
     DISABLE_TELEMETRY: "1",
     DISABLE_ERROR_REPORTING: "1",

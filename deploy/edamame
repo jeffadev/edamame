@@ -1,0 +1,241 @@
+#!/usr/bin/env bash
+# Look after an installed edamame. The same on Linux and on a Mac. Installing
+# links it as ~/.local/bin/edamame.
+set -euo pipefail
+
+usage() {
+  cat <<'TEXT'
+edamame <command>
+
+  status            is it running, and where
+  logs              what it is doing; Ctrl-C to stop looking
+  passcode          the passcode
+  doctor            check everything it needs; changes nothing
+  start, stop, restart
+  update            get the newest version and restart
+  backup [folder]   copy everything the peas know into a new folder
+  fresh-desktop     build the peas' desktop again; their files stay
+  uninstall         remove edamame, keep its data
+  uninstall --purge remove edamame and everything the peas know
+TEXT
+}
+
+# Where this script really is, also when called through the link.
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do
+  target="$(readlink "$self")"
+  case "$target" in
+    /*) self="$target" ;;
+    *) self="$(dirname "$self")/$target" ;;
+  esac
+done
+ROOT="$(cd "$(dirname "$self")/.." && pwd)"
+
+# shellcheck source=deploy/lib/common.sh
+source "$ROOT/deploy/lib/common.sh"
+# shellcheck source=deploy/lib/service.sh
+source "$ROOT/deploy/lib/service.sh"
+# shellcheck source=deploy/lib/podman-machine.sh
+source "$ROOT/deploy/lib/podman-machine.sh"
+# shellcheck source=deploy/lib/checks.sh
+source "$ROOT/deploy/lib/checks.sh"
+
+need_installed() {
+  service_installed || fail "edamame is not installed."
+}
+
+# The clone it was deployed from: this one, or the one the release remembers.
+source_folder() {
+  if [ -e "$ROOT/.git" ]; then
+    printf '%s' "$ROOT"
+  elif [ -f "$ROOT/.deployed-from" ]; then
+    cat "$ROOT/.deployed-from"
+  fi
+}
+
+status() {
+  need_installed
+  if service_running; then
+    echo "  edamame:  running"
+  else
+    echo "  edamame:  not running (edamame start)"
+  fi
+  if uses_podman; then
+    echo "  desktop:  $(podman container inspect "$CONTAINER" \
+      --format '{{.State.Status}}' 2>/dev/null || echo 'not there')"
+  fi
+  echo "  release:  $(basename "$(readlink "$APP_DIR/current")")"
+  print_addresses
+}
+
+passcode() {
+  local chosen
+  chosen="$(setting EDAMAME_PASSCODE "")"
+  if [ -n "$chosen" ]; then
+    echo "$chosen"
+  elif [ -f "$APP_DIR/data/passcode" ]; then
+    cat "$APP_DIR/data/passcode"
+    echo
+  else
+    fail "There is no passcode yet. edamame makes one when it first starts."
+  fi
+}
+
+update() {
+  local folder
+  if [ -f "$ROOT/VERSION" ]; then
+    exec bash "$ROOT/deploy/install.sh" --if-newer
+  fi
+  folder="$(source_folder)"
+  if [ -z "$folder" ] || [ ! -e "$folder/.git" ]; then
+    fail "Cannot find the folder edamame was deployed from. In your clone, run:
+  git pull && bash deploy/deploy.sh"
+  fi
+  cd "$folder"
+  git pull --ff-only
+  exec bash deploy/deploy.sh
+}
+
+backup() {
+  local folder volume was_running=0
+  folder="${1:-edamame-backup-$(date +%Y%m%d-%H%M%S)}"
+  [ -d "$APP_DIR/data" ] || fail "There is no data in $APP_DIR."
+  [ ! -e "$folder" ] || fail "$folder is already there."
+  ! uses_podman || need_podman
+  umask 077
+  mkdir -p "$folder"
+  if service_running; then
+    was_running=1
+    # Also when something below fails.
+    trap start_service EXIT
+    stop_service
+  fi
+  # Without the extra files a Mac's tar adds for its own attributes.
+  COPYFILE_DISABLE=1 tar -C "$APP_DIR" -czf "$folder/data.tgz" data
+  [ ! -f "$ENV_FILE" ] || cp "$ENV_FILE" "$folder/"
+  if uses_podman; then
+    for volume in $VOLUMES; do
+      if podman volume inspect "$volume" >/dev/null 2>&1; then
+        podman volume export "$volume" -o "$folder/$volume.tar"
+      fi
+    done
+  fi
+  if [ "$was_running" = 1 ]; then
+    trap - EXIT
+    start_service
+  fi
+  echo "Backed up to $folder. It is as private as the original."
+}
+
+need_podman() {
+  uses_podman || fail "Podman was not found."
+  podman info >/dev/null 2>&1 ||
+    fail "Podman does not answer. 'edamame doctor' may say why."
+}
+
+# The container and its image, older ones included. Not the volumes.
+remove_desktop() {
+  podman rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  podman rmi "$IMAGE" >/dev/null 2>&1 || true
+  podman image prune -f --filter label=edamame.source >/dev/null 2>&1 || true
+}
+
+fresh_desktop() {
+  need_installed
+  need_podman
+  trap start_service EXIT
+  stop_service
+  remove_desktop
+  trap - EXIT
+  start_service
+  echo "The desktop is being built again. That takes a few minutes."
+}
+
+uninstall() {
+  local purge=0 answer volume
+  case "${1:-}" in
+    "") ;;
+    --purge) purge=1 ;;
+    *) fail "Unknown option: $1" ;;
+  esac
+  if [ "$purge" = 1 ]; then
+    # Half a purge would leave the browser's sign-ins behind.
+    ! uses_podman || need_podman
+    echo "This deletes every conversation, memory, file and saved login. There is"
+    echo "no way back without a backup."
+    printf 'Type "delete everything" to go on: '
+    read -r answer || true
+    [ "$answer" = "delete everything" ] || fail "Nothing was removed."
+  fi
+
+  if on_tailnet; then
+    run_for 30 tailscale serve --https="$TAILNET_HTTPS_PORT" off >/dev/null 2>&1 ||
+      run_for 30 sudo -n tailscale serve --https="$TAILNET_HTTPS_PORT" off >/dev/null 2>&1 ||
+      warn "Still on the tailnet: sudo tailscale serve --https=$TAILNET_HTTPS_PORT off"
+  fi
+  remove_service
+  if [ "$(readlink "$COMMAND_LINK" 2>/dev/null || true)" = "$COMMAND_TARGET" ]; then
+    rm -f "${COMMAND_LINK:?}"
+  fi
+
+  if uses_podman; then
+    remove_desktop
+    if [ "$purge" = 1 ]; then
+      for volume in $VOLUMES; do
+        podman volume rm "$volume" >/dev/null 2>&1 || true
+      done
+    fi
+  fi
+
+  if [ "$purge" = 1 ]; then
+    rm -rf "${APP_DIR:?}"
+    echo "edamame is gone, with everything the peas knew."
+    echo "The Claude CLI keeps its own session files of them, in the folders in"
+    echo "$HOME/.claude/projects with edamame-data-peas in their name."
+  else
+    rm -rf "${APP_DIR:?}/releases" "${APP_DIR:?}/current"
+    echo "edamame is removed. What the peas know is still in $APP_DIR"
+    echo "and in Podman's volumes: install it again to go on where you left off."
+  fi
+  if on_mac && uses_podman; then
+    echo "The Podman machine is still there. If nothing else uses it:"
+    echo "  podman machine rm"
+  fi
+}
+
+doctor() {
+  run_doctor
+  if [ "$PROBLEMS" -gt 0 ]; then exit 1; fi
+}
+
+# In a function, so bash has read all of it before anything replaces this file.
+main() {
+  local command="${1:-help}"
+  [ "$#" = 0 ] || shift
+  [ "$(id -u)" != 0 ] || fail "Run this as the user that runs edamame, not as root."
+  case "$command" in
+    status) status ;;
+    logs) need_installed && follow_log ;;
+    passcode) passcode ;;
+    doctor) doctor ;;
+    start) need_installed && start_service ;;
+    stop) need_installed && stop_service ;;
+    restart)
+      need_installed
+      stop_service
+      start_service
+      ;;
+    update) update ;;
+    backup) backup "$@" ;;
+    fresh-desktop) fresh_desktop ;;
+    uninstall) uninstall "$@" ;;
+    help | -h | --help) usage ;;
+    *)
+      usage >&2
+      fail "Unknown command: $command"
+      ;;
+  esac
+}
+
+main "$@"
+exit

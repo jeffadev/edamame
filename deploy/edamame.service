@@ -1,5 +1,5 @@
 # Source of truth: deploy/edamame.service in the edamame repo. Installed by
-# deploy/deploy.sh; edits to the installed copy are overwritten.
+# deploy/activate.sh; edits to the installed copy are overwritten.
 [Unit]
 Description=edamame (peas)
 After=network-online.target
@@ -17,9 +17,10 @@ Environment=HOST=127.0.0.1
 Environment=PORT=7327
 Environment=EDAMAME_DATA_DIR=%h/.local/share/edamame/data
 Environment=EDAMAME_WEB_DIST=%h/.local/share/edamame/current/apps/web/dist
-# Bun, the Claude CLI and podman must be findable.
-Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-# Optional settings (see the README), one VAR=value per line. These win over
+# Bun, the Claude CLI and podman must be findable. A release has its own Bun in
+# current/bin; without that folder it is the one on this machine.
+Environment=PATH=%h/.local/share/edamame/current/bin:%h/.local/bin:%h/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Optional settings (see docs/INSTALL.md), one VAR=value per line. These win over
 # the ones above.
 EnvironmentFile=-%h/.local/share/edamame/edamame.env
 

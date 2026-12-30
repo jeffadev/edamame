@@ -11,6 +11,8 @@ table inet edamame {
     tcp dport 53 accept
     tcp dport @SERVER_PORT@ reject with tcp reset
     ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } reject
-    ip6 daddr { fc00::/7, fe80::/10 } reject
+    # Devices at home often have public IPv6 addresses, which nothing here can
+    # tell from the rest of the internet. So no IPv6: everything falls back to IPv4.
+    meta nfproto ipv6 reject
   }
 }

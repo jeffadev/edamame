@@ -5,13 +5,16 @@ import type { EventBus } from "../../lib/event-bus"
 import { clip, errorMessage } from "../../lib/text"
 import type { Container } from "./container"
 import { COMPUTER_IMAGE } from "./container"
-import type { RuntimeName } from "./runtime"
+import { RUNTIME_IN_VM, type RuntimeName } from "./runtime"
 import { SCREEN } from "./screen-size"
 
 const STATS_FRESH_MS = 10_000
 /** How long a tool call waits before telling the pea to come back later. */
 const READY_WAIT_MS = 45_000
 const DETAIL_LENGTH = 160
+/** After a login on a Mac, Podman's VM needs a while to boot. */
+const VM_TRIES = 60
+const VM_RETRY_MS = 3000
 
 export class ComputerUnavailableError extends AppError {
   constructor(message: string) {
@@ -76,12 +79,34 @@ export function createComputerLifecycle(
       })
   }
 
+  /** Without this, a VM that is off looks like a container that is missing. */
+  async function waitForVm(box: Container) {
+    for (let tries = 0; tries < VM_TRIES; tries += 1) {
+      if (await box.isReachable()) {
+        return
+      }
+      set({
+        state: "starting",
+        detail: "Waiting for the Podman machine",
+        screen: null,
+      })
+      await Bun.sleep(VM_RETRY_MS)
+    }
+    throw new Error(
+      "The Podman machine is not running. On the Mac, run `podman machine start`.",
+    )
+  }
+
   async function bringUp(box: Container) {
     let found = await box.inspect()
     if (found?.running && found.startedAt === securedRun) {
       set({ state: "running", detail: null, startedAt: found.startedAt })
       watchScreen(box)
       return
+    }
+    if (RUNTIME_IN_VM && !found) {
+      await waitForVm(box)
+      found = await box.inspect()
     }
     if (!(await box.hasCurrentImage())) {
       set({ state: "building", detail: "Getting ready to build", screen: null })

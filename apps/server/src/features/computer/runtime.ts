@@ -5,7 +5,12 @@ import { errorMessage } from "../../lib/text"
 export type RuntimeName = "podman" | "docker"
 
 const COMMAND_TIMEOUT_MS = 60_000
-const PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+const LINUX_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+/** Homebrew first, then Podman's own installer. */
+const MAC_PATH = `/opt/homebrew/bin:/opt/podman/bin:${LINUX_PATH}`
+const PATH = process.platform === "darwin" ? MAC_PATH : LINUX_PATH
+/** On a Mac containers run in a VM, which may be off or still booting. */
+export const RUNTIME_IN_VM = process.platform === "darwin"
 
 export interface RunOptions {
   stdin?: string | Uint8Array
@@ -27,12 +32,19 @@ export interface RunResult {
   stderr: string
 }
 
-/** What rootless podman needs to find its storage and user session. */
-function runtimeEnv(): Record<string, string> {
+/** What podman needs to find its storage and user session, or its VM. */
+export function runtimeEnv(
+  platform: NodeJS.Platform = process.platform,
+  own: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  if (platform === "darwin") {
+    const { TMPDIR } = own
+    return { HOME: homedir(), PATH: MAC_PATH, ...(TMPDIR ? { TMPDIR } : {}) }
+  }
   const uid = String(process.getuid?.() ?? 0)
   return {
     HOME: homedir(),
-    PATH,
+    PATH: LINUX_PATH,
     XDG_RUNTIME_DIR: `/run/user/${uid}`,
     DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${uid}/bus`,
   }
