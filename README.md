@@ -22,6 +22,12 @@ with an AI command-line tool you are already signed in to on that machine, so
 they run on the subscription you have. No API key. Today that is the Claude CLI;
 edamame is built so [others can be added](#other-clis).
 
+> [!WARNING]
+> **Keep edamame off the public internet.** It is made for your home network, or
+> your own tailnet if you use Tailscale. One passcode is the only door, and
+> behind it are your conversations, your saved logins and cards, and a browser
+> that is signed in as you. [More about this](#keep-it-off-the-internet).
+
 - [What peas can do](#what-peas-can-do)
 - [Before you start](#before-you-start)
 - [Install](#install)
@@ -173,8 +179,21 @@ edamame.home.example {
 `tls internal` uses Caddy's own certificates, which your devices have to trust
 first.
 
-**Do not put edamame on the public internet.** It is built for one person on a
-private network, with a passcode as the only door.
+### Keep it off the internet
+
+edamame runs on your machine and only answers there, until you open it to your
+network, your tailnet or a proxy. If Tailscale is connected on the machine,
+`deploy.sh` does the tailnet part by itself.
+
+Do not go further than that: no port forwarding on your router, no public
+address, no public tunnel, and no Tailscale Funnel, which unlike the rest of
+Tailscale is open to everyone.
+
+The passcode it makes up is hard to guess, and wrong tries are slowed down. But
+it is the only check. There are no accounts and no second factor, anybody who
+gets hold of it has everything, and strangers trying passcodes can keep you from
+signing in. Nobody has tested edamame against attackers from the internet. For
+use away from home, a private network such as Tailscale is the way.
 
 ### On your phone
 
