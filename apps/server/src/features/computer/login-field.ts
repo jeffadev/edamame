@@ -67,7 +67,11 @@ export function readLoginFieldAnswer<Answer>(
 }
 
 /** The request goes in on stdin only: arguments show up in process lists. */
-function run(runtime: RuntimeName, request: object, timeoutMs: number) {
+export function runLoginField(
+  runtime: RuntimeName,
+  request: object,
+  timeoutMs: number,
+) {
   return runRuntime(
     runtime,
     ["exec", "-i", "--user", "pea", COMPUTER_CONTAINER, "login-field"],
@@ -79,7 +83,7 @@ function run(runtime: RuntimeName, request: object, timeoutMs: number) {
 export async function readFocusedPage(
   runtime: RuntimeName,
 ): Promise<FocusedPage> {
-  const result = await run(runtime, { do: "where" }, WHERE_TIMEOUT_MS)
+  const result = await runLoginField(runtime, { do: "where" }, WHERE_TIMEOUT_MS)
   return readLoginFieldAnswer(result, whereSchema)
 }
 
@@ -90,7 +94,7 @@ export async function typeLoginField(
 ) {
   const request = { do: "type", site, kind, text }
   readLoginFieldAnswer(
-    await run(runtime, request, TYPE_TIMEOUT_MS),
+    await runLoginField(runtime, request, TYPE_TIMEOUT_MS),
     typedSchema,
   )
 }
@@ -99,7 +103,7 @@ export async function typeLoginField(
 export async function typeCardField(runtime: RuntimeName, entry: CardEntry) {
   const request = { do: "card", ...entry }
   readLoginFieldAnswer(
-    await run(runtime, request, TYPE_TIMEOUT_MS),
+    await runLoginField(runtime, request, TYPE_TIMEOUT_MS),
     typedSchema,
   )
 }
@@ -110,7 +114,7 @@ export async function readPageSays(
   site: string,
   text: string,
 ) {
-  const result = await run(
+  const result = await runLoginField(
     runtime,
     { do: "says", site, text },
     WHERE_TIMEOUT_MS,

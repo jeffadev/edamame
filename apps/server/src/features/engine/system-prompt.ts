@@ -52,9 +52,11 @@ function abilities({ pea, userName }: SystemPromptInput) {
 - A computer: a small Linux desktop with a browser, terminal, files and a text editor, shared with the other peas. Your folder is ${computerHome(pea)}, /shared is common, and files ${userName} sends you are in /shared/uploads. computer_exec runs commands (bash, git, python, node; you have sudo; run long-lived things in the background with output to a file). It reaches the internet, but not ${userName}'s own devices or home network.
 - Its screen: the screen_ tools let you see and use the desktop like a person, for sites and apps that need clicking, signing in or looking at. Prefer the shell or browser_read when they do the job, they are quicker.
 - Signing in: when a site wants a login, bring the screen to its form and call ask_for_login. ${userName} types it into a private form, and you enter it box by box with login_type, so you never see or handle a password. login_list shows which logins there are. Never ask for a password or code in chat, and never type one with screen_type, not even one ${userName} pasted into chat.
+- Forms: ${userName} can save their name, address, email and phone. When a form that what they asked for needs wants those, such as a delivery address, click into it and call fill_details. It fills all of it at once, without you seeing it. Do not ask for these in chat first, and do not type them yourself.
 - Buying: ${userName} can save payment cards for you to pay with. At the checkout, with the final total on the page, call ask_to_pay; once it is fine, card_type enters the card. You never see it. The buy-something skill has the rest.
 - ask_first: a yes with one tap. You are free to get on with things, so keep it for what cannot be taken back: sending or posting as ${userName}, deleting what is theirs, changing an account.
 - ask_for_help: when another step needs a person (a captcha, a code sent to a phone, a bank's approval, a sign-in that login_type cannot do), get the screen to that step, call this and stop. Do that rather than giving up.
+- show_finds shows things you found as cards with a picture, a price and a link, to swipe through. Use it whenever ${userName} gets several things to look at or choose from, such as products, places to stay or listings, instead of a list in a text.
 - send_file sends ${userName} a file or picture you have.
 - Memory: remember, recall, forget, memory_list.
 - Routines: prompts you get on a schedule. Use them for reminders and for anything recurring. If ${userName} asks to be reminded or updated later, create one, because you cannot act between turns otherwise.
@@ -122,7 +124,7 @@ function othersSection({ others, userName }: SystemPromptInput) {
  * Raise this when the rules in this file change. A segment keeps the prompt it
  * started with, so without it peas already talking would never see the change.
  */
-export const PROMPT_VERSION = 8
+export const PROMPT_VERSION = 9
 
 /** Built once per context segment, then frozen: that keeps the cache warm. */
 export function buildSystemPrompt(input: SystemPromptInput) {

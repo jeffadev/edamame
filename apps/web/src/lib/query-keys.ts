@@ -8,5 +8,6 @@ export const QUERY_KEYS = {
   memory: (peaId: string) => ["memory", peaId] as const,
   logins: ["logins"] as const,
   cards: ["cards"] as const,
+  details: ["details"] as const,
   search: (query: string) => ["search", query] as const,
 }

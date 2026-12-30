@@ -1,6 +1,7 @@
 import type { ThreadItem } from "@edamame/shared/thread"
 
 import { signInPicture } from "./mock-desktop"
+import { TROUSER_FINDS } from "./seed-finds"
 import { LIBRARY_FIELDS } from "./seed-logins"
 import { DAY, HOUR, MINUTE } from "./seed-peas"
 import { createThreadWriter } from "./thread-builder"
@@ -126,7 +127,18 @@ function otis(now: number) {
       "The other nine were lying about their condition.",
     )
     .you("you’re the best")
-    .pea("I’m adequate and awake. It’s a good combination.").items
+    .pea("I’m adequate and awake. It’s a good combination.")
+    .at(now - 6 * HOUR)
+    .you("then find me trousers too. no jeans, wide, on sale if you can")
+    .did(
+      "browser",
+      "screen_open",
+      "opened turnip-outfitters.example/sale",
+      { url: "https://turnip-outfitters.example/sale" },
+      "A page of trousers.",
+    )
+    .message({ role: "pea", text: "", finds: TROUSER_FINDS })
+    .pea("Get 1. It’s the softest and the only one in every size.").items
 }
 
 function ines(now: number) {

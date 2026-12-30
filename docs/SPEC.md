@@ -74,6 +74,8 @@ Per turn the Claude adapter calls `query()` with:
 - `hooks`: `PreToolUse` keeps WebFetch to public addresses, `PostToolUse` and
   `PostToolUseFailure` hand over texts sent meanwhile (see below).
 - A clean `env` (not `process.env`): `HOME`, `PATH`, `ANTHROPIC_BASE_URL`.
+  It also puts off the CLI's reminder to give progress updates, which made peas
+  narrate long jobs whatever their prompt said (`lib/claude-env.ts`).
 
 Rules:
 
@@ -251,6 +253,7 @@ The user can read, edit, pin, add and delete memories in the UI.
 | `browser_read`                                                          | Fast path for reading: render a URL and return its readable text, title and links, without touching the screen. For pages WebFetch cannot read.                                                                                                                                  |
 | `screen_*`                                                              | Use the desktop like a person: `screen_look` (screenshot), `screen_open` (launch the browser at a URL, or another app), `screen_click`, `screen_type`, `screen_key`, `screen_scroll`, `screen_drag`. Every action returns a fresh screenshot. One pea uses the screen at a time. |
 | `send_file`                                                             | Post a file from the computer into the thread (image preview or file chip). `screen_look` with `send: true` posts the screenshot the same way.                                                                                                                                   |
+| `show_finds`                                                            | Show up to 12 things to choose from as cards: `title`, `url`, optional `price`, `note`, `picture`. See Finds.                                                                                                                                                                    |
 | `use_skill`                                                             | Open one of its skills by name and get the how-to.                                                                                                                                                                                                                               |
 | `remember`                                                              | Save a durable memory: `text`, optional `kind`, `pinned`.                                                                                                                                                                                                                        |
 | `recall`                                                                | Full-text search over this pea's whole transcript and memories. Returns dated snippets.                                                                                                                                                                                          |
@@ -269,7 +272,30 @@ The user can read, edit, pin, add and delete memories in the UI.
 | `login_list`                                                            | Which sites there are kept logins for, and their fields.                                                                                                                                                                                                                         |
 | `ask_to_pay`                                                            | Pay at the checkout on screen. `what`, `amount` exactly as the page writes it. Posts a purchase card, or says to go ahead where the user always allows it (see Payment cards).                                                                                                   |
 | `card_type`                                                             | Enter one `part` of the allowed card (number, expiry, code, ...) into the box that has the keyboard. Answers with a screenshot, never the value.                                                                                                                                 |
+| `details_list`                                                          | What the user calls their saved details, with city, region and country.                                                                                                                                                                                                          |
+| `fill_details`                                                          | Fill the form on screen with the user's saved name, email, phone and address (see Your details). Answers with what went in, what is still needed, and a screenshot.                                                                                                              |
+| `details_type`                                                          | The same for one `part`, into the box that has the keyboard.                                                                                                                                                                                                                     |
 | `ask_first`                                                             | Ask for a yes before something that cannot be taken back. `what` is one or two short sentences. Posts an action card with Allow and Deny.                                                                                                                                        |
+
+## Finds
+
+Things to choose from are looked at, not read. `show_finds` posts one message with
+`finds`: a row of numbered cards, each with a picture, title, price, note and a
+link to its own page. A tap shows the picture large. The numbers are there so that
+"2 and 4" is an answer; the transcript keeps them for the pea.
+
+- `computer/bin/page-pictures` gets the pictures. It loads each page in a hidden
+  tab of the browser that is on the screen, since many shops turn away a headless
+  one, and takes the picture the page gives for sharing, else the largest on it.
+  When the page draws the same picture in the colour its address asks for, that.
+  The screen does not change, so the pea needs no turn with it. If the browser
+  is closed, a headless one does it.
+- The app never loads a picture from a shop: that would tell the shop who looks.
+  They are saved as attachments. They are not sent to the model.
+- The same picture on several pages is a logo and is dropped. A card without a
+  picture is still shown.
+- The pictures are also in the message's `attachments`, so they go when the pea is
+  composted, and an older web build shows them as photos.
 
 ## Peas talking to each other
 
@@ -343,6 +369,7 @@ the text. They are read when the server starts, and there are two sorts.
 | `good-routine`      | routines that only text when it is worth it                        |
 | `handoff`           | giving a job to another pea without explaining it twice            |
 | `sign-in`           | getting into a site, or back in, with the kept logins (see Logins) |
+| `go-shopping`       | looking around shops quietly, and showing the result as cards      |
 | `buy-something`     | buying online with a saved card (see Payment cards)                |
 | `use-the-screen`    | getting a job done on a website by looking and clicking            |
 | `ask-another-pea`   | when to ask another pea, and how to write the message              |
@@ -530,6 +557,33 @@ them. The contract is `packages/shared/src/cards.ts` and `approvals.ts`.
 be taken back: posting as the user, deleting what is theirs, changing an
 account. That is an instruction to the pea and not a lock, and no second model
 looks over its shoulder. Peas are meant to be free to get on with things.
+
+## Your details
+
+Shops and bookings ask for the same name, address, email and phone every time.
+The user saves them once, and the server fills them in. The contract is
+`packages/shared/src/details.ts`.
+
+- **Saving.** Settings, Keychain, Your details. More than one set is possible,
+  such as Home and Work; the first is the usual one. They are sealed with the
+  same key as logins. Unlike those they do come back to the user's own app, so
+  that a new address is a small change.
+- **What a pea learns.** The label, city, region and country, which it needs to
+  tell whether a shop delivers there. Never the name, street, postcode, email or
+  phone. The boxes for those show dots, and pictures of a site where they were
+  filled in cover them wherever the page writes them back.
+- **Filling.** `fill_details` fills the whole form in front in one step
+  (`FILL` in `computer/lib/pages.py`). It goes by what the page tells browsers
+  its boxes are for (`autocomplete`), else by their names. The country goes in
+  first, because forms change with it. Hidden boxes, card boxes, sign-ins and
+  newsletter boxes are left alone.
+- **No question each time.** That is the point of it. The thread gets one small
+  grey line per site and turn: "Filling in your Home details on shop.example".
+- **Limits, stated plainly.** There is no lock per site as for cards: a pea can
+  fill them in on any https page, so one that was talked into it could hand them
+  to the wrong site. An address the page writes differently, suggests in a popup
+  or shows on another site is not covered. What a pea was told in chat or
+  remembers from before is not taken back.
 
 ## Usage proxy
 

@@ -14,11 +14,14 @@ import os
 import socket
 import struct
 import subprocess
+import time
 import urllib.parse
 import urllib.request
 
 DEVTOOLS = "http://127.0.0.1:9222"
 TIMEOUT_SECONDS = 5
+# For a form to react to what was filled in.
+FORM_SECONDS = 0.8
 
 # Shared by the scripts below. A style set this way beats the page's own.
 COVER = """
@@ -126,6 +129,172 @@ CARD_BOX = """
     hint: box.placeholder ?? "",
   })
 })(%(part)s, %(month)s, %(year)s)
+"""
+
+# Fills the form in front with the user's name and address. Goes by what the page
+# tells browsers its boxes are for, else by what it calls them. Answers what it
+# found a box for, and which needed boxes are still empty.
+FILL = """
+((site, values) => {
+  if (document.visibilityState !== "visible" || !document.hasFocus() ||
+      location.protocol !== "https:" || location.host !== site) {
+    return null
+  }
+  %(cover)s
+  const TOKENS = {
+    "given-name": "firstName", "family-name": "lastName", "name": "fullName",
+    "email": "email", "tel": "phone", "tel-national": "phone",
+    "street-address": "street", "address-line1": "street",
+    "address-line2": "street2", "postal-code": "postcode",
+    "address-level2": "city", "address-level1": "region",
+    "country": "country", "country-name": "country",
+  }
+  // In this order: "address line 2" is also an address.
+  const NAMES = [
+    ["email", /\\be.?mail/],
+    ["phone", /phone|mobile|\\btel\\b/],
+    ["firstName", /first.?name|given.?name|forename/],
+    ["lastName", /last.?name|surname|family.?name/],
+    ["postcode", /post.?code|postal|\\bzip/],
+    ["street2", /address.{0,6}2|line.?2|apartment|\\bapt\\b|\\bflat\\b|\\bsuite\\b/],
+    ["street", /address.{0,6}1|line.?1|street|^\\W*address\\W*$/],
+    ["city", /\\bcity\\b|\\btown\\b|suburb|locality/],
+    ["country", /country(?!.*code)/],
+    ["region", /\\bstate\\b|province|\\bregion\\b|\\bcounty\\b/],
+    ["fullName", /^\\W*(full|your)?.?name\\W*$/],
+  ]
+  const WORDS = {
+    firstName: "first name", lastName: "last name", fullName: "full name",
+    street2: "second line",
+  }
+  const KNOWN = ["city", "region", "country"]
+  const NOT_FOR_TEXT = ["hidden", "password", "checkbox", "radio", "submit",
+    "button", "file", "image", "range", "color", "date", "number", "search"]
+
+  const roots = [document]
+  const boxes = []
+  for (const root of roots) {
+    for (const each of root.querySelectorAll("*")) {
+      if (each.shadowRoot) {
+        roots.push(each.shadowRoot)
+      }
+      if (each.matches("input, select, textarea")) {
+        boxes.push(each)
+      }
+    }
+  }
+
+  // A box people cannot see is a trap for robots, or for what they hand over.
+  function isInSight(box) {
+    const { left, right, top, bottom, width, height } = box.getBoundingClientRect()
+    return box.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+      width >= 20 && height >= 10 && right > 0 && left < innerWidth &&
+      bottom + scrollY > 0 && !box.closest("[aria-hidden=true]")
+  }
+  const labelOf = (box) => (box.labels?.[0]?.innerText ||
+    box.getAttribute("aria-label") || box.placeholder || box.name || "")
+    .replace(/\\s+/g, " ").trim().slice(0, 60)
+
+  function partOf(box) {
+    const tokens = (box.getAttribute("autocomplete") ?? "").toLowerCase().split(/\\s+/)
+    if (tokens.some((each) => /^cc-|password|one-time/.test(each))) {
+      return null
+    }
+    const token = tokens.findLast((each) => each in TOKENS)
+    if (token) {
+      return TOKENS[token]
+    }
+    // "shippingFirstName" and "first_name" as words.
+    const plain = (text) => (text ?? "").replace(/([a-z])([A-Z0-9])/g, "$1 $2")
+      .replace(/[_\\-.[\\]]+/g, " ").toLowerCase().trim()
+    if (box.type === "email") {
+      return "email"
+    }
+    for (const text of [labelOf(box), box.name, box.id].map(plain)) {
+      const found = text && NAMES.find(([, pattern]) => pattern.test(text))
+      if (found) {
+        return found[0]
+      }
+    }
+    return box.type === "tel" && /phone|tel/.test(plain(box.name + " " + box.id))
+      ? "phone" : null
+  }
+
+  const usable = boxes.filter((box) => !box.disabled && !box.readOnly &&
+    !NOT_FOR_TEXT.includes(box.type) && isInSight(box))
+  const forms = new Map()
+  for (const box of usable) {
+    const part = partOf(box)
+    if (part) {
+      const key = box.form ?? document
+      forms.set(key, [...(forms.get(key) ?? []), { box, part }])
+    }
+  }
+  // Only an email box is a newsletter or a sign-in, unless it is all there is
+  // or the one that was clicked.
+  let active = document.activeElement
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement
+  }
+  const all = [...forms.values()]
+  const clicked = all.find((form) => form.some(({ box }) => box === active))
+  const real = all.filter((form) => form.some(({ part }) => part !== "email"))
+  const chosen = [...new Set([...(clicked ? [clicked] : []), ...real])]
+  const matched = (chosen.length ? chosen : all.slice(0, 1)).flat()
+
+  const set = (box, value) => {
+    const type = { SELECT: HTMLSelectElement, TEXTAREA: HTMLTextAreaElement }[box.tagName]
+      ?? HTMLInputElement
+    Object.getOwnPropertyDescriptor(type.prototype, "value").set.call(box, value)
+    for (const name of ["input", "change"]) {
+      box.dispatchEvent(new Event(name, { bubbles: true }))
+    }
+    box.dispatchEvent(new FocusEvent("blur"))
+    box.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+  }
+  const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const hasSecondLine = matched.some(({ part }) => part === "street2")
+  const filled = new Set()
+
+  for (const { box, part } of matched) {
+    if (box.tagName === "SELECT") {
+      const wanted = part === "country" ? values.countries : [values[part]]
+      const option = wanted.filter(Boolean).flatMap((text) => [...box.options]
+        .filter((each) => same(each.value, text) || same(each.text, text)))[0]
+      if (option) {
+        if (box.value !== option.value) {
+          set(box, option.value)
+        }
+        filled.add(part)
+      }
+      continue
+    }
+    let value = values[part] ?? ""
+    if (part === "street" && !hasSecondLine && values.street2) {
+      value += (box.tagName === "TEXTAREA" ? "\\n" : ", ") + values.street2
+    }
+    if (!value) {
+      continue
+    }
+    if (!KNOWN.includes(part)) {
+      cover(box)
+      if (getComputedStyle(box).webkitTextSecurity !== "disc") {
+        continue
+      }
+    }
+    if (box.value !== value) {
+      set(box, value)
+    }
+    filled.add(part)
+  }
+
+  const isNeeded = (box) => box.required || box.ariaRequired === "true"
+  const left = usable.filter((box) => isNeeded(box) && !box.value).map(labelOf)
+  return JSON.stringify({
+    filled: [...filled].map((part) => WORDS[part] ?? part),
+    left: [...new Set(left)].filter(Boolean).slice(0, 12),
+  })
+})(%(site)s, %(values)s)
 """
 
 # Whether the page in front says this somewhere, spaces aside.
@@ -492,6 +661,34 @@ def card_box(part, month, year):
         except (OSError, ValueError):
             continue
     return found
+
+
+def fill_form(site, values):
+    """Fills the form on the page in front, or answers None if it is not there.
+
+    The country goes first: many forms then ask for other things.
+    """
+    first = {"country": values["country"], "countries": values["countries"]}
+    for page in open_pages() or []:
+        if host_of(page.get("url", "")) != site:
+            continue
+        with contextlib.suppress(OSError, ValueError):
+            with session(page["webSocketDebuggerUrl"]) as tab:
+                def fill(some):
+                    return json.loads(tab.evaluate(FILL % {
+                        "cover": COVER,
+                        "site": json.dumps(site),
+                        "values": json.dumps(some),
+                    }) or "null")
+
+                if not fill(first):
+                    continue
+                time.sleep(FORM_SECONDS)
+                fill(values)
+                # Again: a form may have drawn itself anew meanwhile.
+                time.sleep(FORM_SECONDS)
+                return fill(values)
+    return None
 
 
 def page_says(site, text):

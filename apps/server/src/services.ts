@@ -11,6 +11,8 @@ import { createCardsService } from "./features/cards/service"
 import { createClaudeCli } from "./features/clis/claude/cli"
 import { createComputerCommandsRepository } from "./features/computer/repository"
 import { createComputerService } from "./features/computer/service"
+import { createDetailsRepository } from "./features/details/repository"
+import { createDetailsService } from "./features/details/service"
 import type { Cli, CliTool } from "./features/engine/cli"
 import { createClis } from "./features/engine/clis"
 import { createEngine } from "./features/engine/engine"
@@ -39,7 +41,9 @@ import { createApprovalTools } from "./features/tools/approval"
 import { createBrowserTools } from "./features/tools/browser"
 import { createComputerTools } from "./features/tools/computer"
 import type { ToolDeps } from "./features/tools/define-tool"
+import { createDetailsTools } from "./features/tools/details"
 import { createFamilyTools } from "./features/tools/family"
+import { createFindsTools } from "./features/tools/finds"
 import { createHelpTools } from "./features/tools/help"
 import { createLoginTools } from "./features/tools/login"
 import { createMemoryTools } from "./features/tools/memory"
@@ -107,15 +111,22 @@ export function createServices(options: ServiceOptions): AppDeps {
   })
   const cards = createCardsService({ repo: createCardsRepository(db), vault })
 
+  const details = createDetailsService({
+    repo: createDetailsRepository(db),
+    vault,
+  })
+
   // Tools reach services that need the engine, so they are looked up late.
   function buildTools(context: ToolContext): CliTool[] {
     return [
       ...createComputerTools(context, toolDeps),
       ...createBrowserTools(context, toolDeps),
       ...createScreenTools(context, toolDeps),
+      ...createFindsTools(context, toolDeps),
       ...createHelpTools(context, toolDeps),
       ...createLoginTools(context, toolDeps),
       ...createApprovalTools(context, toolDeps),
+      ...createDetailsTools(context, toolDeps),
       ...createSkillTools(toolDeps),
       ...createMemoryTools(context, toolDeps),
       ...createRoutineTools(context, toolDeps),
@@ -186,6 +197,7 @@ export function createServices(options: ServiceOptions): AppDeps {
     engine,
     attachments,
     cards,
+    details,
     logins,
     memory,
     peas,
@@ -220,6 +232,7 @@ export function createServices(options: ServiceOptions): AppDeps {
     logins,
     loginRequests: createLoginRequests({ thread, logins, engine, settings }),
     cards,
+    details,
     approvals: createApprovals({ thread, cards, engine, settings }),
     attachments,
     memory,

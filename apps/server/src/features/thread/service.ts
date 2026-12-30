@@ -3,6 +3,7 @@ import type { LoginRequest } from "@edamame/shared/logins"
 import type {
   Activity,
   Attachment,
+  Find,
   Message,
   Reaction,
   SearchHit,
@@ -12,15 +13,14 @@ import type {
 import { BadRequestError, NotFoundError } from "../../lib/errors"
 import type { EventBus } from "../../lib/event-bus"
 import { newId } from "../../lib/ids"
-import { clip, oneLine } from "../../lib/text"
 import type { PeasRepository } from "../peas/repository"
 import type { Roster } from "../peas/roster"
 import { buildFtsQuery } from "./fts-query"
 import { toThreadItem } from "./mapping"
+import { previewText } from "./preview"
 import type { ThreadRepository } from "./repository"
 import type { NewThreadRow, ThreadRow } from "./table"
 
-const PREVIEW_LENGTH = 140
 const SEARCH_LIMIT = 50
 
 /** Notes that wait for the user to do something. */
@@ -31,14 +31,6 @@ export interface ThreadDeps {
   peas: PeasRepository
   roster: Roster
   bus: EventBus
-}
-
-function preview(text: string, attachments: Attachment[]) {
-  if (text.trim()) {
-    return clip(oneLine(text), PREVIEW_LENGTH)
-  }
-  const [first] = attachments
-  return first?.kind === "image" ? "Sent a photo" : `Sent ${first?.name ?? ""}`
 }
 
 /** The one place that writes to threads and announces it. */
@@ -77,7 +69,7 @@ export function createThreadService({ repo, peas, roster, bus }: ThreadDeps) {
   async function setLastMessage(row: ThreadRow, unread: boolean) {
     await peas.update(row.peaId, {
       lastMessage: {
-        text: preview(row.text, row.attachments),
+        text: previewText(row),
         role: row.role ?? "system",
         createdAt: row.createdAt,
       },
@@ -228,6 +220,25 @@ export function createThreadService({ repo, peas, roster, bus }: ThreadDeps) {
         role: "pea",
         status: "complete",
         text,
+        attachments,
+      })
+      await setLastMessage(row, true)
+    },
+
+    /** Things to choose from, as cards. */
+    async addFinds(
+      peaId: string,
+      turnId: string,
+      finds: Find[],
+      attachments: Attachment[],
+    ) {
+      const { row } = await add({
+        peaId,
+        turnId,
+        type: "message",
+        role: "pea",
+        status: "complete",
+        finds,
         attachments,
       })
       await setLastMessage(row, true)

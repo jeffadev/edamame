@@ -1,5 +1,6 @@
 import {
   type Activity,
+  type Find,
   peaExchange,
   type ThreadItem,
 } from "@edamame/shared/thread"
@@ -37,11 +38,24 @@ function renderActivity(activity: Activity, pea: string) {
   ].join("\n")
 }
 
+/** With their numbers, because that is how the user picks one. */
+function renderFinds(finds: Find[]) {
+  const lines = finds.map(({ title, price, note, url }, index) =>
+    [`${String(index + 1)}. ${title}`, price, note, url]
+      .filter(Boolean)
+      .join(", "),
+  )
+  return `[showed these as cards]\n${lines.join("\n")}`
+}
+
 function renderItem(item: ThreadItem, names: TranscriptNames) {
   if (item.type === "activity") {
     return renderActivity(item.activity, names.pea)
   }
   const { message } = item
+  if (message.finds) {
+    return `${names.pea}: ${renderFinds(message.finds)}`
+  }
   const files = message.attachments.map((file) => ` [sent ${file.name}]`)
   const text = trimMiddle(message.text, LONG_MESSAGE_CHARS) + files.join("")
   if (message.role === "system") {
@@ -69,9 +83,13 @@ export function renderTranscript(items: ThreadItem[], names: TranscriptNames) {
 }
 
 function itemLength(item: ThreadItem) {
-  return item.type === "message"
-    ? Math.min(item.message.text.length, LONG_MESSAGE_CHARS)
-    : renderActivity(item.activity, "").length
+  if (item.type === "activity") {
+    return renderActivity(item.activity, "").length
+  }
+  const { text, finds } = item.message
+  return finds
+    ? renderFinds(finds).length
+    : Math.min(text.length, LONG_MESSAGE_CHARS)
 }
 
 /**

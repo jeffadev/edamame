@@ -1,0 +1,1 @@
+ALTER TABLE `thread_items` ADD `finds` text;

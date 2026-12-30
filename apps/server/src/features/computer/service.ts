@@ -10,6 +10,7 @@ import { errorMessage, trimMiddle } from "../../lib/text"
 import type { PeaRow } from "../peas/table"
 import { COMPUTER_CONTAINER, createContainer } from "./container"
 import { execInComputer, type ExecResult } from "./exec"
+import { type DetailsEntry, fillDetailsForm } from "./fill-details"
 import { ComputerUnavailableError, createComputerLifecycle } from "./lifecycle"
 import {
   type CardEntry,
@@ -20,6 +21,7 @@ import {
   typeCardField,
   typeLoginField,
 } from "./login-field"
+import { getPagePictures, type PageWithPicture } from "./page-pictures"
 import type { ComputerCommandsRepository } from "./repository"
 import { findRuntime, runRuntime, type RuntimeName } from "./runtime"
 import {
@@ -245,6 +247,18 @@ export function createComputerService({ config, commands, bus }: ComputerDeps) {
       )
     },
 
+    /**
+     * The main picture of each page, or null. Leaves the screen alone, so it
+     * needs no turn with it.
+     */
+    async pagePictures(pages: PageWithPicture[]) {
+      await ready()
+      if (!runtime) {
+        throw new ComputerUnavailableError("There is no container runtime")
+      }
+      return await getPagePictures(runtime, pages)
+    },
+
     /** Which site is in front, and what kind of box has the keyboard. */
     async focusedPage(pea: ComputerUser, turnId: string): Promise<FocusedPage> {
       return await onScreen(pea, turnId, readFocusedPage)
@@ -269,6 +283,13 @@ export function createComputerService({ config, commands, bus }: ComputerDeps) {
     ): Promise<void> {
       await onScreen(pea, turnId, (available) =>
         typeCardField(available, entry),
+      )
+    },
+
+    /** Fills in a form. Deliberately leaves no record of any kind. */
+    async fillDetails(pea: ComputerUser, turnId: string, entry: DetailsEntry) {
+      return await onScreen(pea, turnId, (available) =>
+        fillDetailsForm(available, entry),
       )
     },
 

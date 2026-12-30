@@ -4,6 +4,7 @@ import { errorMessage } from "../../lib/text"
 import type { AttachmentsService } from "../attachments/service"
 import type { CardsService } from "../cards/service"
 import type { ComputerService } from "../computer/service"
+import type { DetailsService } from "../details/service"
 import type { CliTool, ToolContent } from "../engine/cli"
 import type { Engine } from "../engine/engine"
 import type { LoginsService } from "../logins/service"
@@ -20,6 +21,7 @@ import type { UsageService } from "../usage/service"
 export interface ToolDeps {
   attachments: AttachmentsService
   cards: CardsService
+  details: DetailsService
   logins: LoginsService
   memory: MemoryService
   peas: PeasService

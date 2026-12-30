@@ -3,6 +3,7 @@ import type { LoginRequest } from "@edamame/shared/logins"
 import type {
   Activity,
   Attachment,
+  Find,
   Message,
   Reaction,
 } from "@edamame/shared/thread"
@@ -37,6 +38,8 @@ export const threadItems = sqliteTable(
     login: text({ mode: "json" }).$type<LoginRequest>(),
     /** "needs_approval" only. */
     approval: text({ mode: "json" }).$type<Approval>(),
+    /** Pea messages only: things to choose from. */
+    finds: text({ mode: "json" }).$type<Find[]>(),
 
     // Activities
     kind: text().$type<Activity["kind"]>(),

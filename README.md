@@ -60,8 +60,12 @@ edamame is built so [others can be added](#other-clis).
 - **Use a computer.** The peas share one small Linux desktop in a container,
   with a browser, a terminal and files. They look things up, run scripts and
   click through websites. You can watch, and take over the mouse and keyboard.
+- **Go shopping.** Ask for wide trousers on sale, and get cards with pictures,
+  prices and links to swipe through instead of a wall of text.
 - **Sign in without seeing your password.** At a sign-in form the pea asks, you
   fill in a private card in the thread, and the server types it into the page.
+- **Fill in your address.** Save your name, address, email and phone once, and
+  peas fill them into order forms without asking each time or seeing them.
 - **Ask first.** Before something that cannot be undone, peas are told to ask,
   and you get an Allow and a Deny button. They can pay with a card you saved,
   and never see its number.
@@ -315,6 +319,11 @@ page by the server. It is not told to the pea or sent to Anthropic, and is
 covered in the pictures the pea gets. What you save is encrypted in the
 database, with a key in the same `data` folder: that protects a stray copy of the
 database, not a stolen disk or backup.
+
+**Your details.** The name, address, email and phone you save under Settings,
+Keychain are encrypted the same way and typed in by the server. Peas only learn
+what you call them, the city, region and country. They can fill them in on any
+site without asking, and the thread tells you where they did.
 
 **What this does not stop.** Peas read the web, and a web page can try to trick
 them. A pea has the run of the desktop its browser is on, so one that has been

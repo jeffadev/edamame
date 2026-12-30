@@ -23,6 +23,7 @@ function message(seq: number, text = "hi", role: "user" | "pea" = "user") {
       helpDoneAt: null,
       login: null,
       approval: null,
+      finds: null,
       createdAt: AT,
     },
   } satisfies ThreadItem
@@ -51,6 +52,19 @@ describe("selectReplay", () => {
 })
 
 describe("renderTranscript", () => {
+  it("keeps the numbers of what was shown to choose from", () => {
+    const shown = message(1, "", "pea")
+    const find = { url: "https://a.example", note: null, imageUrl: null }
+    const finds = [
+      { ...find, title: "Joggers", price: "£20" },
+      { ...find, title: "Cords", price: null },
+    ]
+    const item = { ...shown, message: { ...shown.message, finds } }
+    expect(renderTranscript([item], NAMES)).toContain(
+      "1. Joggers, £20, https://a.example\n2. Cords, https://a.example",
+    )
+  })
+
   it("names the speakers and stamps each minute once", () => {
     const text = renderTranscript(
       [message(1, "hello"), message(2, "hey you", "pea")],

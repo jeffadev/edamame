@@ -16,6 +16,7 @@ function toMessage(row: ThreadRow): Message {
     helpDoneAt: row.helpDoneAt,
     login: row.login,
     approval: row.approval,
+    finds: row.finds,
     createdAt: row.createdAt,
   }
 }

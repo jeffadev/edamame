@@ -36,6 +36,20 @@
       "when": 1798653557646,
       "tag": "0004_greedy_mauler",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798655031635,
+      "tag": "0005_finds",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798657061857,
+      "tag": "0006_details",
+      "breakpoints": true
     }
   ]
 }

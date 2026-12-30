@@ -43,6 +43,13 @@ describe("bubble groups", () => {
     ).toEqual(["time", "pea~", "activities 1", "pea~", "note", "pea~"])
   })
 
+  it("shows finds that came without words or pictures", () => {
+    const find = { title: "Joggers", url: "https://shop.example", price: null }
+    const finds = [{ ...find, note: null, imageUrl: null }]
+    const rows = buildThreadRows([message(1, { text: "", finds })])
+    expect(rows.at(-1)).toMatchObject({ type: "bubble", message: { finds } })
+  })
+
   it("leaves out a reply with no words yet", () => {
     const blank = message(3, { text: "", status: "streaming" })
     expect(sketch([activity(1), blank, activity(4)])).toEqual([

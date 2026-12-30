@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api/api-error"
 import type { EdamameApi } from "@/lib/api/types"
 
 import { cardHandlers } from "./mock-cards"
+import { detailsHandlers } from "./mock-details"
 import { loginHandlers } from "./mock-logins"
 import { memoryAndRoutineHandlers } from "./mock-memory-routines"
 import { mockScreen } from "./mock-screen"
@@ -102,6 +103,7 @@ export function createMockApi(): EdamameApi {
   return {
     ...loginHandlers(world, turns, respond),
     ...cardHandlers(world, turns, respond),
+    ...detailsHandlers(world, respond),
     ...memoryAndRoutineHandlers(world, turns, respond),
     authState: () => respond(auth),
     login: ({ passcode }) =>

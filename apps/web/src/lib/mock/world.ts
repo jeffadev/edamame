@@ -9,6 +9,7 @@ import type { EventHandlers } from "@/lib/api/types"
 
 import { signInPicture } from "./mock-desktop"
 import { seedCards } from "./seed-cards"
+import { seedDetails } from "./seed-details"
 import { seedComputer, seedMemories, seedRoutines } from "./seed-extras"
 import { seedLogins } from "./seed-logins"
 import { seedPeas } from "./seed-peas"
@@ -37,6 +38,7 @@ export class MockWorld {
   memories
   logins
   cards
+  details
   computer
   /** What the live screen shows. */
   picture = signInPicture()
@@ -60,6 +62,7 @@ export class MockWorld {
     this.memories = seedMemories(now)
     this.logins = isAsked("no-logins") ? [] : seedLogins(now)
     this.cards = isAsked("no-logins") ? [] : seedCards(now)
+    this.details = isAsked("no-logins") ? [] : seedDetails(now)
     this.computer = seedComputer(now)
   }
 

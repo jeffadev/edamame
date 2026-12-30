@@ -1,5 +1,6 @@
 import { savedCardSchema } from "@edamame/shared/cards"
 import { computerStatusSchema } from "@edamame/shared/computer"
+import { savedDetailsSchema } from "@edamame/shared/details"
 import { savedLoginSchema } from "@edamame/shared/logins"
 import { memoryOverviewSchema, memorySchema } from "@edamame/shared/memories"
 import { peaSchema } from "@edamame/shared/peas"
@@ -97,6 +98,16 @@ export const httpApi: EdamameApi = {
   updateCard: (cardId, body) =>
     request(savedCardSchema, API.card(cardId), { method: "PATCH", body }),
   deleteCard: (cardId) => requestVoid(API.card(cardId), { method: "DELETE" }),
+  details: () => request(z.array(savedDetailsSchema), API.details),
+  addDetails: (body) =>
+    request(savedDetailsSchema, API.details, { method: "POST", body }),
+  updateDetails: (detailsId, body) =>
+    request(savedDetailsSchema, API.detailsItem(detailsId), {
+      method: "PUT",
+      body,
+    }),
+  deleteDetails: (detailsId) =>
+    requestVoid(API.detailsItem(detailsId), { method: "DELETE" }),
 
   memory: (peaId) => request(memoryOverviewSchema, API.memory(peaId)),
   createMemory: (peaId, body) =>

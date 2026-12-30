@@ -12,14 +12,20 @@ interface ShotViewerProps {
   shotId: string
   onView: (shotId: string) => void
   onClose: () => void
+  /** What it is a picture of. */
+  label?: string
+  /** Instead of the title, under the picture. */
+  caption?: ReactNode
 }
 
-/** Screenshots at full size, above the sheet they were opened from. */
+/** Pictures at full size, above whatever they were opened from. */
 export function ShotViewer({
   shots,
   shotId,
   onView,
   onClose,
+  label = "Screenshot",
+  caption,
 }: ShotViewerProps) {
   const index = shots.findIndex((shot) => shot.id === shotId)
   const shot = shots[index]
@@ -43,7 +49,7 @@ export function ShotViewer({
   }
 
   return (
-    <TopDialog label="Screenshot" onClose={onClose} onKeyDown={onKeyDown}>
+    <TopDialog label={label} onClose={onClose} onKeyDown={onKeyDown}>
       <header className="flex items-center justify-between px-2 pt-[calc(var(--safe-top)+0.5rem)] pb-2">
         <span className="px-3 text-[15px] text-muted-foreground tabular-nums">
           {index + 1} of {shots.length}
@@ -63,9 +69,11 @@ export function ShotViewer({
         >
           <ChevronLeft className="size-6" />
         </ViewerButton>
-        <p className="min-w-0 flex-1 text-center text-[15px] wrap-break-word first-letter:uppercase">
-          <ActivityTitle title={shot.title} />
-        </p>
+        {caption ?? (
+          <p className="min-w-0 flex-1 text-center text-[15px] wrap-break-word first-letter:uppercase">
+            <ActivityTitle title={shot.title} />
+          </p>
+        )}
         <ViewerButton
           label="Next"
           disabled={index === shots.length - 1}

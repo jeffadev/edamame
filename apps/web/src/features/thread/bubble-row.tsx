@@ -8,6 +8,7 @@ import type { OutboxEntry } from "@/lib/live/outbox"
 
 import { TextBubble } from "./bubble"
 import { BubbleAttachments } from "./bubble-attachments"
+import { FindCards } from "./find-cards"
 import { ReactionBadges } from "./reaction-badges"
 import type { BubbleRow as BubbleRowData } from "./thread-rows"
 import { usePress } from "./use-press"
@@ -48,6 +49,21 @@ export const BubbleRow = memo(function BubbleRow({
       onPress({ message, rect: element.getBoundingClientRect() })
     }
   })
+
+  if (message.finds) {
+    return (
+      <div
+        data-seq={seq ?? undefined}
+        className={cn(
+          "mb-1.5",
+          isFirst ? "mt-2.5" : "mt-1.5",
+          isHighlighted && "animate-flash",
+        )}
+      >
+        <FindCards finds={message.finds} />
+      </div>
+    )
+  }
 
   return (
     <div

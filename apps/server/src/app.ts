@@ -7,6 +7,7 @@ import { createAttachmentsRoutes } from "./features/attachments/routes"
 import { createAuthGuard, createAuthRoutes } from "./features/auth/routes"
 import { createCardsRoutes } from "./features/cards/routes"
 import { createComputerRoutes } from "./features/computer/routes"
+import { createDetailsRoutes } from "./features/details/routes"
 import { createEventsRoutes } from "./features/events/routes"
 import { createHealthRoutes } from "./features/health/routes"
 import { createLoginsRoutes } from "./features/logins/routes"
@@ -38,6 +39,7 @@ export function createApp(deps: AppDeps) {
       .route("/", createThreadRoutes(deps))
       .route("/", createLoginsRoutes(deps))
       .route("/", createCardsRoutes(deps))
+      .route("/", createDetailsRoutes(deps))
       .route("/", createApprovalsRoutes(deps))
       .route("/", createAttachmentsRoutes(deps))
       .route("/", createMemoryRoutes(deps))

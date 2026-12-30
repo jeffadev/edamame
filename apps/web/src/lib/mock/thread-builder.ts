@@ -30,6 +30,7 @@ export function messageItem(
       helpDoneAt: null,
       login: null,
       approval: null,
+      finds: null,
       turnId: null,
       createdAt: Date.now(),
       ...fields,

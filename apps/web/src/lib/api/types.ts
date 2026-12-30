@@ -5,6 +5,7 @@ import type {
   UpdateCardInput,
 } from "@edamame/shared/cards"
 import type { ComputerStatus } from "@edamame/shared/computer"
+import type { DetailsInput, SavedDetails } from "@edamame/shared/details"
 import type { ServerEvent } from "@edamame/shared/events"
 import type { FillLoginInput, SavedLogin } from "@edamame/shared/logins"
 import type {
@@ -95,6 +96,13 @@ export interface EdamameApi {
   addCard: (input: AddCardInput) => Promise<SavedCard>
   updateCard: (cardId: string, input: UpdateCardInput) => Promise<SavedCard>
   deleteCard: (cardId: string) => Promise<void>
+  details: () => Promise<SavedDetails[]>
+  addDetails: (input: DetailsInput) => Promise<SavedDetails>
+  updateDetails: (
+    detailsId: string,
+    input: DetailsInput,
+  ) => Promise<SavedDetails>
+  deleteDetails: (detailsId: string) => Promise<void>
 
   memory: (peaId: string) => Promise<MemoryOverview>
   createMemory: (peaId: string, input: CreateMemoryInput) => Promise<Memory>

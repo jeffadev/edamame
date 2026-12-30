@@ -4,6 +4,7 @@ import type { AttachmentsService } from "./features/attachments/service"
 import type { AuthService } from "./features/auth/service"
 import type { CardsService } from "./features/cards/service"
 import type { ComputerService } from "./features/computer/service"
+import type { DetailsService } from "./features/details/service"
 import type { Clis } from "./features/engine/clis"
 import type { Engine } from "./features/engine/engine"
 import type { LoginRequests } from "./features/logins/requests"
@@ -39,6 +40,7 @@ export interface AppDeps {
   logins: LoginsService
   loginRequests: LoginRequests
   cards: CardsService
+  details: DetailsService
   approvals: Approvals
   attachments: AttachmentsService
   memory: MemoryService

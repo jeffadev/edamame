@@ -55,7 +55,8 @@ function isBlank(message: Message) {
   return (
     message.role === "pea" &&
     message.text.trim() === "" &&
-    message.attachments.length === 0
+    message.attachments.length === 0 &&
+    message.finds === null
   )
 }
 
@@ -72,6 +73,7 @@ function outboxMessage(entry: OutboxEntry, peaId: string): Message {
     helpDoneAt: null,
     login: null,
     approval: null,
+    finds: null,
     turnId: null,
     createdAt: entry.createdAt,
   }

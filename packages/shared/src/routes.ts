@@ -39,6 +39,9 @@ export const API = {
   approval: (messageId: string) => `/api/messages/${messageId}/approval`,
   cards: "/api/cards", // GET -> SavedCard[] (never the number), POST AddCardInput -> SavedCard
   card: (cardId: string) => `/api/cards/${cardId}`, // PATCH UpdateCardInput -> SavedCard, DELETE -> 204
+  // The user's own names and addresses, for forms. Peas never get these.
+  details: "/api/details", // GET -> SavedDetails[], POST DetailsInput -> SavedDetails
+  detailsItem: (detailsId: string) => `/api/details/${detailsId}`, // PUT DetailsInput -> SavedDetails, DELETE -> 204
 
   uploads: "/api/uploads", // POST multipart "file" -> Attachment
   attachment: (attachmentId: string) => `/api/attachments/${attachmentId}`, // GET -> bytes

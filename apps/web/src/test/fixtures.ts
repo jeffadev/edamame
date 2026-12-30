@@ -48,6 +48,7 @@ export function message(
       helpDoneAt: null,
       login: null,
       approval: null,
+      finds: null,
       turnId: null,
       createdAt: NOON + seq * 1000,
       ...fields,

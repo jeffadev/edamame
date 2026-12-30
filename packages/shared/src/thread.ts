@@ -25,6 +25,20 @@ export const attachmentSchema = z.object({
 })
 export type Attachment = z.infer<typeof attachmentSchema>
 
+/** One thing a pea found, as a card with a picture. */
+export const findSchema = z.object({
+  title: z.string(),
+  /** Its own page, always http(s). */
+  url: z.string(),
+  /** As the page writes it, e.g. "$29.90". */
+  price: z.string().nullable(),
+  /** What to know about it: why this one, sizes left. */
+  note: z.string().nullable(),
+  /** Same-origin URL. Null when there was no picture to be had. */
+  imageUrl: z.string().nullable(),
+})
+export type Find = z.infer<typeof findSchema>
+
 export const MESSAGE_ROLES = ["user", "pea", "system"] as const
 export const MESSAGE_STATUSES = [
   "streaming",
@@ -79,6 +93,11 @@ export const messageSchema = z.object({
   login: loginRequestSchema.nullable(),
   /** Only on "needs_approval". */
   approval: approvalSchema.nullable(),
+  /**
+   * Things to choose from, shown as numbered cards to swipe through. Their
+   * pictures are in `attachments` too: don't show those again.
+   */
+  finds: z.array(findSchema).nullable(),
   createdAt: z.number(),
 })
 export type Message = z.infer<typeof messageSchema>

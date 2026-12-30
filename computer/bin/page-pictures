@@ -1,0 +1,217 @@
+#!/usr/bin/python3 -I
+"""page-pictures: reads a JSON list of {"url", "picture"} from stdin and prints
+a JSON list with the main picture of each page, in base64, or null.
+
+The pages load in the browser that is on the screen, because many shops turn a
+headless one away, but in tabs nobody sees. With "picture", an address, that one
+is fetched instead of looking for it on the page.
+"""
+import base64
+import collections
+import concurrent.futures
+import contextlib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+
+sys.path.insert(0, "/usr/local/lib/edamame")
+import pages  # noqa: E402
+
+# Shop pages are heavy, and the machine is small.
+AT_ONCE = 3
+LOAD_SECONDS = 20
+START_SECONDS = 15
+FETCH_SECONDS = 15
+MAX_BYTES = 4 * 1024 * 1024
+# What the app can show.
+SIGNATURES = [(0, b"\x89PNG"), (0, b"\xff\xd8\xff"), (0, b"GIF8"), (8, b"WEBP")]
+
+# The picture the page gives for sharing it, then the largest ones on it.
+FIND = """
+(() => {
+  const MIN_SIDE = 200
+  const shared = [...document.querySelectorAll(
+    'meta[property="og:image"], meta[property="og:image:secure_url"], ' +
+    'meta[name="twitter:image"], link[rel="image_src"]',
+  )].map((each) => each.content || each.href)
+  const large = [...document.images]
+    .filter((each) => Math.min(each.naturalWidth, each.naturalHeight) >= MIN_SIDE)
+  const size = (each) => each.naturalWidth * each.naturalHeight
+  const source = (each) => each.currentSrc || each.src
+  const absolute = (each) => {
+    try {
+      return new URL(each, document.baseURI).href
+    } catch {
+      return ""
+    }
+  }
+  const isWeb = (each) => /^https?:/.test(each)
+  return JSON.stringify({
+    // Before the page is there, this runs in the blank one.
+    isDone: location.href !== "about:blank" && document.readyState === "complete",
+    shared: [...new Set(shared.map(absolute))].filter(isWeb).slice(0, 2),
+    // As the page has them, from the top.
+    drawn: [...new Set(large.map(source).map(absolute))].filter(isWeb),
+    largest: large.toSorted((a, b) => size(b) - size(a))
+      .map(source).map(absolute).filter(isWeb).slice(0, 2),
+  })
+})()
+"""
+
+
+def fitting(data):
+    """The picture, if it is one the app can show."""
+    is_known = any(data[at:at + len(mark)] == mark for at, mark in SIGNATURES)
+    return data if is_known and len(data) <= MAX_BYTES else None
+
+
+def fetch(address, agent, referer):
+    request = urllib.request.Request(
+        address,
+        headers={
+            "User-Agent": agent,
+            "Accept": "image/jpeg,image/png,image/webp,image/gif",
+            "Referer": referer,
+        },
+    )
+    with contextlib.suppress(OSError, ValueError):
+        with urllib.request.urlopen(request, timeout=FETCH_SECONDS) as response:
+            return fitting(response.read(MAX_BYTES + 1))
+    return None
+
+
+def loaded(tab, address):
+    """The picture as the page itself got it."""
+    with contextlib.suppress(OSError, ValueError, KeyError):
+        frame = tab.call("Page.getFrameTree")["frameTree"]["frame"]["id"]
+        found = tab.call("Page.getResourceContent", frameId=frame, url=address)
+        if found["base64Encoded"]:
+            return fitting(base64.b64decode(found["content"]))
+    return None
+
+
+def in_chosen_colour(shared, drawn):
+    """The page's own picture of the colour in its address, if there is one.
+
+    The shared picture is always of the shop's favourite colour. The chosen one
+    often differs from it in a single number: item/09_462197.jpg is
+    item/32_462197.jpg. The number that stays says it is the same product.
+    """
+    def parts(address):
+        url = urllib.parse.urlparse(address)
+        return re.split(r"(\d+)", f"{url.netloc}{url.path}")
+
+    wanted = parts(shared)
+    for address in drawn:
+        found = parts(address)
+        if len(found) != len(wanted):
+            continue
+        changed = [at for at, part in enumerate(found) if part != wanted[at]]
+        if not changed:
+            return None
+        # The numbers are at the odd places.
+        numbers = {at for at, part in enumerate(found) if at % 2 and len(part) > 3}
+        if len(changed) == 1 and changed[0] % 2 and numbers - set(changed):
+            return address
+    return None
+
+
+def pictures_on(tab):
+    """Addresses of the likely pictures, the best first."""
+    deadline = time.monotonic() + LOAD_SECONDS
+    found = {"shared": [], "drawn": [], "largest": []}
+    while time.monotonic() < deadline:
+        with contextlib.suppress(OSError):
+            found = json.loads(tab.evaluate(FIND))
+            if found["isDone"] or (found["shared"] and found["drawn"]):
+                break
+        time.sleep(0.5)
+    shared = found["shared"]
+    chosen = in_chosen_colour(shared[0], found["drawn"]) if shared else None
+    return [*([chosen] if chosen else []), *shared, *found["largest"]]
+
+
+def picture_of(browser_socket, agent, page):
+    if page.get("picture"):
+        data = fetch(page["picture"], agent, page["url"])
+        if data:
+            return data
+    # The tab goes when this session does, so none is ever left behind.
+    with pages.session(browser_socket) as browser:
+        target = browser.call("Target.createTarget", url=page["url"], hidden=True)
+        socket = browser_socket.split("/devtools/")[0]
+        with pages.session(f"{socket}/devtools/page/{target['targetId']}") as tab:
+            for address in pictures_on(tab):
+                data = fetch(address, agent, page["url"]) or loaded(tab, address)
+                if data:
+                    return data
+    return None
+
+
+def version_at(address):
+    with urllib.request.urlopen(f"{address}/json/version", timeout=5) as response:
+        return json.load(response)
+
+
+@contextlib.contextmanager
+def browser_version():
+    """The browser on the screen, or one for the moment when that is closed."""
+    with contextlib.suppress(OSError, ValueError):
+        found = version_at(pages.DEVTOOLS)
+        yield found
+        return
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        child = subprocess.Popen(
+            [
+                "chromium", "--headless=new", "--no-sandbox",
+                "--disable-dev-shm-usage", "--disable-extensions",
+                "--remote-debugging-port=0", f"--user-data-dir={profile}",
+            ],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env={"PATH": "/usr/bin:/bin", "HOME": profile, "BROWSER_OFF_SCREEN": "1"},
+        )
+        try:
+            deadline = time.monotonic() + START_SECONDS
+            while time.monotonic() < deadline:
+                with contextlib.suppress(OSError, ValueError):
+                    with open(f"{profile}/DevToolsActivePort") as file:
+                        port = int(file.readline())
+                    found = version_at(f"http://127.0.0.1:{port}")
+                    break
+                time.sleep(0.2)
+            else:
+                sys.exit("The browser did not start")
+            yield found
+        finally:
+            child.terminate()
+            child.wait()
+
+
+def main():
+    wanted = json.load(sys.stdin)
+    with browser_version() as version:
+        socket, agent = version["webSocketDebuggerUrl"], version["User-Agent"]
+
+        def get(page):
+            try:
+                return picture_of(socket, agent, page)
+            except (OSError, ValueError, KeyError):
+                return None
+
+        with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+            found = list(pool.map(get, wanted))
+    # The same one on several pages is the shop's logo, not what it sells.
+    counts = collections.Counter(found)
+    print(json.dumps([
+        base64.b64encode(data).decode() if data and counts[data] == 1 else None
+        for data in found
+    ]))
+
+
+main()
