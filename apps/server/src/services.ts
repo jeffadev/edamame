@@ -1,0 +1,232 @@
+import type { CliId } from "@edamame/shared/models"
+
+import type { Db } from "./db/client"
+import type { AppDeps } from "./deps"
+import type { Config } from "./env"
+import { createApprovals } from "./features/approvals/service"
+import { createAttachmentsService } from "./features/attachments/service"
+import { createAuthService } from "./features/auth/service"
+import { createCardsRepository } from "./features/cards/repository"
+import { createCardsService } from "./features/cards/service"
+import { createClaudeCli } from "./features/clis/claude/cli"
+import { createComputerCommandsRepository } from "./features/computer/repository"
+import { createComputerService } from "./features/computer/service"
+import type { Cli, CliTool } from "./features/engine/cli"
+import { createClis } from "./features/engine/clis"
+import { createEngine } from "./features/engine/engine"
+import { createRollover } from "./features/engine/rollover"
+import { createTurnRunner, type ToolContext } from "./features/engine/turn"
+import { createTurnContext } from "./features/engine/turn-context"
+import { createLoginsRepository } from "./features/logins/repository"
+import { createLoginRequests } from "./features/logins/requests"
+import { createLoginsService } from "./features/logins/service"
+import { createVault } from "./features/logins/vault"
+import { createMemoryRepository } from "./features/memory/repository"
+import { createMemoryService } from "./features/memory/service"
+import { createNaming } from "./features/peas/naming"
+import { createPeasRepository } from "./features/peas/repository"
+import { createRoster } from "./features/peas/roster"
+import { createPeasService } from "./features/peas/service"
+import { createRoutinesRepository } from "./features/routines/repository"
+import { createRoutinesService } from "./features/routines/service"
+import { createSettingsService } from "./features/settings/service"
+import { loadSkills } from "./features/skills/catalogue"
+import { createFinishHelp } from "./features/thread/help"
+import { createSendMessage } from "./features/thread/messages"
+import { createThreadRepository } from "./features/thread/repository"
+import { createThreadService } from "./features/thread/service"
+import { createApprovalTools } from "./features/tools/approval"
+import { createBrowserTools } from "./features/tools/browser"
+import { createComputerTools } from "./features/tools/computer"
+import type { ToolDeps } from "./features/tools/define-tool"
+import { createFamilyTools } from "./features/tools/family"
+import { createHelpTools } from "./features/tools/help"
+import { createLoginTools } from "./features/tools/login"
+import { createMemoryTools } from "./features/tools/memory"
+import { createPeerTools } from "./features/tools/peers"
+import { createRoutineTools } from "./features/tools/routines"
+import { createScreenTools } from "./features/tools/screen"
+import { createSkillTools } from "./features/tools/skills"
+import { createUsageProxy } from "./features/usage/proxy"
+import { createUsageService } from "./features/usage/service"
+import { createEventBus } from "./lib/event-bus"
+
+export interface ServiceOptions {
+  db: Db
+  config: Config
+  passcode: string
+  /** Tests bring their own model. */
+  clis?: Record<CliId, Cli>
+}
+
+/** Builds every service once and wires them together. */
+export function createServices(options: ServiceOptions): AppDeps {
+  const { db, config } = options
+  const { rotateAtTokens, maxConcurrentTurns, peaAnswerMs } = config
+  const bus = createEventBus()
+  const skills = loadSkills()
+
+  const peasRepo = createPeasRepository(db)
+  const threadRepo = createThreadRepository(db)
+  const memories = createMemoryRepository(db)
+  const routinesRepo = createRoutinesRepository(db)
+  const commands = createComputerCommandsRepository(db)
+
+  const roster = createRoster(peasRepo, bus)
+  const settings = createSettingsService(db, config, peasRepo)
+  const attachments = createAttachmentsService(db, config.dataDir)
+  const usage = createUsageService({ db, peas: peasRepo, settings, bus })
+  const proxy = createUsageProxy(usage, config.port)
+  const clis = createClis(
+    options.clis ?? { claude: createClaudeCli(config, proxy) },
+  )
+  const thread = createThreadService({
+    repo: threadRepo,
+    peas: peasRepo,
+    roster,
+    bus,
+  })
+  const memory = createMemoryService({
+    repo: memories,
+    roster,
+    thread: threadRepo,
+    bus,
+    rotateAtTokens,
+  })
+  const computer = createComputerService({ config, commands, bus })
+  bus.subscribe((event) => {
+    if (event.type === "pea.deleted") {
+      computer.forgetPea(event.peaId)
+    }
+  })
+
+  const vault = createVault(config.dataDir)
+  const logins = createLoginsService({
+    repo: createLoginsRepository(db),
+    vault,
+  })
+  const cards = createCardsService({ repo: createCardsRepository(db), vault })
+
+  // Tools reach services that need the engine, so they are looked up late.
+  function buildTools(context: ToolContext): CliTool[] {
+    return [
+      ...createComputerTools(context, toolDeps),
+      ...createBrowserTools(context, toolDeps),
+      ...createScreenTools(context, toolDeps),
+      ...createHelpTools(context, toolDeps),
+      ...createLoginTools(context, toolDeps),
+      ...createApprovalTools(context, toolDeps),
+      ...createSkillTools(toolDeps),
+      ...createMemoryTools(context, toolDeps),
+      ...createRoutineTools(context, toolDeps),
+      ...createFamilyTools(context, toolDeps),
+      ...createPeerTools(context, toolDeps),
+    ]
+  }
+
+  const engine = createEngine({
+    runTurn: createTurnRunner({
+      clis,
+      context: createTurnContext({
+        threadRepo,
+        peas: peasRepo,
+        memories,
+        attachments,
+        settings,
+        skills,
+      }),
+      peas: peasRepo,
+      roster,
+      thread,
+      threadRepo,
+      buildTools,
+      onTurnEnd: (peaId, turnId) => {
+        computer.releaseScreen(peaId, turnId)
+      },
+    }),
+    rollover: createRollover({
+      clis,
+      peas: peasRepo,
+      roster,
+      threadRepo,
+      memories,
+      memory,
+      settings,
+    }),
+    roster,
+    thread,
+    threadRepo,
+    maxConcurrentTurns,
+    rotateAtTokens,
+    peaAnswerMs,
+  })
+  const routines = createRoutinesService({
+    repo: routinesRepo,
+    roster,
+    thread,
+    engine,
+    settings,
+    bus,
+  })
+  const peas = createPeasService({
+    repo: peasRepo,
+    roster,
+    bus,
+    settings,
+    inventIdentity: createNaming(clis),
+    engine,
+    clis,
+    thread,
+    attachments,
+    threadRepo,
+    memories,
+    routines: routinesRepo,
+  })
+  const toolDeps: ToolDeps = {
+    engine,
+    attachments,
+    cards,
+    logins,
+    memory,
+    peas,
+    computer,
+    roster,
+    routines,
+    settings,
+    skills,
+    thread,
+    threadRepo,
+    usage,
+  }
+
+  return {
+    db,
+    bus,
+    webDist: config.webDist,
+    auth: createAuthService(db, config.authEnabled, options.passcode),
+    settings,
+    clis,
+    roster,
+    peas,
+    thread,
+    sendMessage: createSendMessage({
+      roster,
+      thread,
+      engine,
+      attachments,
+      computer,
+    }),
+    finishHelp: createFinishHelp({ thread, engine, settings }),
+    logins,
+    loginRequests: createLoginRequests({ thread, logins, engine, settings }),
+    cards,
+    approvals: createApprovals({ thread, cards, engine, settings }),
+    attachments,
+    memory,
+    routines,
+    usage,
+    proxy,
+    computer,
+    engine,
+  }
+}

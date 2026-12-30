@@ -1,0 +1,36 @@
+# Source of truth: deploy/edamame.service in the edamame repo. Installed by
+# deploy/deploy.sh; edits to the installed copy are overwritten.
+[Unit]
+Description=edamame (peas)
+After=network-online.target
+# Keep retrying forever; RestartSteps below does the backing off.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/edamame/current
+# Through env, so bun is found on the PATH below wherever it was installed.
+ExecStart=/usr/bin/env bun apps/server/src/index.ts
+Environment=NODE_ENV=production
+# This machine only, unless edamame.env says otherwise (deploy.sh --lan).
+Environment=HOST=127.0.0.1
+Environment=PORT=7327
+Environment=EDAMAME_DATA_DIR=%h/.local/share/edamame/data
+Environment=EDAMAME_WEB_DIST=%h/.local/share/edamame/current/apps/web/dist
+# Bun, the Claude CLI and podman must be findable.
+Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Optional settings (see the README), one VAR=value per line. These win over
+# the ones above.
+EnvironmentFile=-%h/.local/share/edamame/edamame.env
+
+Restart=on-failure
+RestartSec=2
+RestartSteps=5
+RestartMaxDelaySec=60
+# The server stops its Claude CLI children itself; whatever is left is killed.
+KillMode=mixed
+TimeoutStopSec=20
+# No NoNewPrivileges here: rootless podman needs its setuid helpers.
+
+[Install]
+WantedBy=default.target

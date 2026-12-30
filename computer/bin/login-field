@@ -1,0 +1,5 @@
+#!/bin/bash
+# login-field: reads one JSON request from stdin and types a saved login value
+# into the box that has the keyboard, if it belongs there. See the action.
+source /usr/local/bin/desktop-env
+exec /usr/bin/python3 -I /usr/local/bin/login-field-action

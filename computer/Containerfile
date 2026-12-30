@@ -1,0 +1,40 @@
+# The computer the peas share: a small XFCE desktop on a virtual display.
+FROM docker.io/library/debian:trixie-slim
+
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    bash coreutils curl wget git jq ripgrep less nano procps unzip zip \
+    file sqlite3 w3m ca-certificates sudo tzdata nftables socat \
+    python3 python3-pip python3-venv nodejs npm \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    chromium fonts-dejavu-core fonts-liberation fonts-noto-color-emoji \
+    fonts-droid-fallback \
+    tigervnc-standalone-server dbus dbus-user-session x11-xserver-utils \
+    xfwm4 xfce4-panel xfce4-settings xfdesktop4 thunar xfce4-terminal \
+    mousepad arc-theme elementary-xfce-icon-theme dmz-cursor-theme \
+    xdotool maim xclip desktop-file-utils \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --shell /bin/bash pea \
+  && echo 'pea ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/pea \
+  && chmod 0440 /etc/sudoers.d/pea \
+  && mkdir -p /peas /shared/Downloads \
+  && chown -R pea:pea /peas /shared
+
+COPY desktop/chromium-flags /etc/chromium.d/edamame
+COPY desktop/chromium-policy.json /etc/chromium/policies/managed/edamame.json
+COPY desktop/xfconf/ /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/
+COPY desktop/helpers.rc desktop/terminalrc /etc/xdg/xfce4/
+COPY desktop/terminalrc /etc/xdg/xfce4/terminal/terminalrc
+COPY desktop/mimeapps.list /etc/xdg/mimeapps.list
+COPY lib/ /usr/local/lib/edamame/
+COPY --chmod=0755 bin/ /usr/local/bin/
+
+USER pea
+WORKDIR /shared
+CMD ["start-desktop"]

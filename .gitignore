@@ -1,0 +1,25 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+*.tsbuildinfo
+
+# Private: settings, conversations, keys. None of this belongs in a commit.
+/data/
+.env
+.env.*
+edamame.env
+*.db
+*.db-*
+vault.key
+/*.tar
+/*.tgz
+
+# Made by apps/web/scripts/screenshots.ts. The README's are in docs/screenshots.
+/apps/web/screenshots/
+
+# Tools
+.claude/
+.tanstack/
+.idea/
+.vscode/

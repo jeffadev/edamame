@@ -1,0 +1,179 @@
+#!/usr/bin/python3 -I
+"""Runs one shell command for a pea, with a timeout that kills everything.
+
+Started by the server as root through `podman exec -i`. Reads one JSON line
+({command, cwd, home, timeout, env}) from stdin, runs the command as user
+`pea`, and prints one JSON line ({exitCode, timedOut, cancelled, output,
+droppedBytes}) when it ends.
+
+This process is a "child subreaper": anything the command leaves behind is
+re-parented to it, so on a timeout it can find and kill every descendant, even
+ones that called setsid or sudo. Closing stdin early cancels the command.
+Background processes are left alone when the command ends normally.
+"""
+import ctypes
+import json
+import os
+import selectors
+import signal
+import subprocess
+import sys
+import time
+
+PR_SET_CHILD_SUBREAPER = 36
+HEAD_BYTES = 48 * 1024
+TAIL_BYTES = 48 * 1024
+DRAIN_SECONDS = 0.3
+TERM_GRACE_SECONDS = 2.0
+KILL_ATTEMPTS = 50
+
+
+class Output:
+    """Keeps the first and last part of a stream, however long it gets."""
+
+    def __init__(self):
+        self.head = bytearray()
+        self.tail = bytearray()
+        self.dropped = 0
+
+    def add(self, data):
+        room = HEAD_BYTES - len(self.head)
+        if room > 0:
+            self.head += data[:room]
+            data = data[room:]
+        self.tail += data
+        extra = len(self.tail) - TAIL_BYTES
+        if extra > 0:
+            del self.tail[:extra]
+            self.dropped += extra
+
+    def text(self):
+        gap = f"\n[... {self.dropped} bytes left out ...]\n" if self.dropped else ""
+        head = self.head.decode("utf-8", "replace")
+        if not gap:
+            return (bytes(self.head) + bytes(self.tail)).decode("utf-8", "replace")
+        return head + gap + self.tail.decode("utf-8", "replace")
+
+
+def descendants():
+    children = {}
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/stat") as stat:
+                fields = stat.read().rsplit(")", 1)[1].split()
+        except (OSError, IndexError):
+            continue
+        if fields[0] != "Z":
+            children.setdefault(int(fields[1]), []).append(int(entry))
+    found, stack = [], [os.getpid()]
+    while stack:
+        for pid in children.get(stack.pop(), []):
+            found.append(pid)
+            stack.append(pid)
+    return found
+
+
+def signal_all(signum):
+    pids = descendants()
+    for pid in pids:
+        try:
+            os.kill(pid, signum)
+        except OSError:
+            pass
+    return pids
+
+
+def kill_tree():
+    signal_all(signal.SIGTERM)
+    deadline = time.monotonic() + TERM_GRACE_SECONDS
+    while time.monotonic() < deadline and descendants():
+        time.sleep(0.05)
+    for _ in range(KILL_ATTEMPTS):
+        if not signal_all(signal.SIGKILL):
+            return
+        time.sleep(0.02)
+
+
+def main():
+    ctypes.CDLL(None, use_errno=True).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
+    request = json.loads(sys.stdin.buffer.raw.readline())
+    home = request["home"]
+    subprocess.run(
+        ["install", "-d", "-o", "pea", "-g", "pea", home], check=False
+    )
+    env = {
+        "HOME": home,
+        "USER": "pea",
+        "LOGNAME": "pea",
+        "SHELL": "/bin/bash",
+        "LANG": "C.UTF-8",
+        "TERM": "dumb",
+        "PAGER": "cat",
+        "GIT_PAGER": "cat",
+        "PATH": f"{home}/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        **request.get("env", {}),
+    }
+    output = Output()
+    result = {"exitCode": None, "timedOut": False, "cancelled": False}
+    try:
+        child = subprocess.Popen(
+            ["bash", "-c", request["command"]],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            cwd=request.get("cwd") or home,
+            env=env,
+            user="pea",
+            group="pea",
+            extra_groups=[],
+            start_new_session=True,
+        )
+    except OSError as error:
+        result.update(exitCode=126, output=f"{error}\n", droppedBytes=0)
+        print(json.dumps(result), flush=True)
+        return
+
+    pipe = child.stdout.fileno()
+    pidfd = os.pidfd_open(child.pid)
+    selector = selectors.DefaultSelector()
+    selector.register(pipe, selectors.EVENT_READ, "output")
+    selector.register(pidfd, selectors.EVENT_READ, "exit")
+    selector.register(sys.stdin.fileno(), selectors.EVENT_READ, "cancel")
+    deadline = time.monotonic() + request["timeout"]
+    exited = False
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            if not exited:
+                result["timedOut"] = True
+            break
+        events = selector.select(remaining)
+        names = {key.data for key, _ in events}
+        if "output" in names:
+            data = os.read(pipe, 65536)
+            if data:
+                output.add(data)
+            else:
+                selector.unregister(pipe)
+        if "exit" in names:
+            exited = True
+            selector.unregister(pidfd)
+            # Background processes may hold the pipe open: drain briefly.
+            deadline = min(deadline, time.monotonic() + DRAIN_SECONDS)
+        if "cancel" in names and not os.read(sys.stdin.fileno(), 4096):
+            result["cancelled"] = True
+            break
+        if exited and pipe not in selector.get_map():
+            break
+
+    if result["timedOut"] or (result["cancelled"] and not exited):
+        kill_tree()
+    result["exitCode"] = child.wait()
+    result["output"] = output.text()
+    result["droppedBytes"] = output.dropped
+    print(json.dumps(result), flush=True)
+
+
+main()

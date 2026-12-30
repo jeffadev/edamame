@@ -1,0 +1,671 @@
+# edamame: spec
+
+A self-hosted home for persistent AI companions called **peas**. Each pea is one
+never-ending text thread, iMessage style. Peas run on a CLI already signed in on
+this machine (the Claude CLI, for now), share one small Linux desktop (**the computer**), keep
+long-term memory, run **routines** on a schedule, can see their own usage, and
+can **sprout** other peas.
+
+The contract between server and web app is code: `packages/shared/src/*.ts`
+(zod schemas, types, route table, event union). Read it before anything else.
+If the contract needs to change, change it there first.
+
+## Vocabulary
+
+| Word         | Meaning                                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| pea          | One bot. Has a name, persona, model, avatar, one eternal thread.                                                                          |
+| the computer | The one small Linux desktop the peas share to get work done. A tool, never a place: peas live on the host, the computer sits beside them. |
+| sprout       | Create a pea. A pea sprouted by another pea has a `parentId`.                                                                             |
+| routine      | A scheduled prompt for one pea.                                                                                                           |
+| segment      | One CLI session. A pea's thread spans many segments.                                                                                      |
+| turn         | One run of the agent loop: starts from user message(s), a routine or a message from another pea.                                          |
+
+## Layout
+
+```
+package.json            Bun workspace root (apps/*, packages/*)
+packages/shared/        the contract. Import as "@edamame/shared/<module>"
+apps/server/            Bun + Hono + Drizzle (SQLite via libSQL), port 7327
+apps/web/               Vite + React + TS + shadcn/ui, dev port 7328
+computer/               Containerfile and helper scripts for the computer image
+data/                   runtime state, gitignored (db, uploads, pea dirs)
+```
+
+In production the server also serves `apps/web/dist`, so the whole app is one
+process on one port. In development Vite proxies `/api` to the server.
+
+## How a pea talks (the engine)
+
+The engine (`features/engine`) knows a CLI only as a `Cli` (`cli.ts`): it starts
+a turn with `converse()` and reads neutral `TurnEvent`s. A pea runs on the CLI
+its model belongs to (`cliOfModel` in `packages/shared/src/models.ts`, looked up
+through `clis.ts`). A session id belongs to one CLI, so moving a pea to a model
+of another one always starts a fresh segment. Everything below about flags and
+messages is the Claude adapter, `features/clis/claude/`.
+
+Verified with Claude CLI 2.1.358 and Bun 1.5:
+
+- `@anthropic-ai/claude-agent-sdk` `query()` works under Bun with
+  `pathToClaudeCodeExecutable: "<path to claude>"` and uses the
+  CLI's existing login. edamame never sees or stores a key.
+- Passing `env: { HOME, PATH, ANTHROPIC_BASE_URL: "http://127.0.0.1:<port>/<prefix>" }`
+  routes every model call through our proxy. A path prefix on the base URL is
+  preserved: the CLI calls `<prefix>/v1/messages?beta=true` with an
+  `Authorization: Bearer` header, and `HEAD <prefix>/api/hello`.
+- In-process tools via `createSdkMcpServer` + `tool()` work, as does
+  `resume: <sessionId>` for continuing a session.
+
+Per turn the Claude adapter calls `query()` with:
+
+- `model`: the pea's model.
+- `systemPrompt`: our own string (persona + memory, see below). Not the Claude
+  Code preset.
+- `tools`: only `WebSearch` and `WebFetch` from the built-ins. **No built-in
+  Bash/Read/Write/Edit**: those would act on the host. Check the `system:init`
+  message's tool list to confirm: the adapter refuses to run with any other.
+- `mcpServers`: one in-process server, `pea`, with the tools listed below.
+- `settingSources: []` and `strictMcpConfig: true` so the host user's own
+  CLAUDE.md, skills, hooks, plugins and MCP servers never leak into a pea.
+- `permissionMode: "dontAsk"` with `allowedTools` naming exactly our tools.
+- `cwd`: `data/peas/<peaId>/` (keeps each pea's session files apart).
+- `includePartialMessages: true` for streaming text.
+- `resume`: the pea's current segment session id, if it has one.
+- `hooks`: `PreToolUse` keeps WebFetch to public addresses, `PostToolUse` and
+  `PostToolUseFailure` hand over texts sent meanwhile (see below).
+- A clean `env` (not `process.env`): `HOME`, `PATH`, `ANTHROPIC_BASE_URL`.
+
+Rules:
+
+- **One turn at a time per pea.** Texts sent while a turn runs reach that turn
+  (see below); what it can no longer take is delivered together as the next.
+- **Global cap** on concurrent turns (`EDAMAME_MAX_CONCURRENT_TURNS`, default
+  2: enough for a Raspberry Pi with 8 GB). Waiting peas show status `queued`. A pea
+  waiting for another one's answer does not count.
+- **Stop** aborts the running turn; partial bubbles are kept with status
+  `stopped`.
+- A turn that fails posts a system note (`noteKind: "error"`) in the thread
+  with a plain-language reason. Never leave a pea stuck in a non-idle status:
+  on server start, reset every pea to `idle` and mark leftover `streaming`
+  messages `stopped`.
+
+### Texts sent while a pea works
+
+A new text steers a running turn; it never aborts or restarts it.
+
+- After every successful tool step the CLI asks the engine for what the user
+  sent since (`incoming` on the request, `engine/hand-over.ts`). The pea gets
+  the texts in `<message>` tags with a `<note>`: keep going, take it into
+  account, answer it in the reply. In a routine turn the note adds that
+  `[[silent]]` is not allowed this time.
+- From then on a text counts as delivered. The turn that was queued for it
+  disappears, unless something else is left for it to do.
+- **Pictures wait.** Only text can be handed over. A message with a picture, and
+  everything sent after it, goes to the next turn, so the order is kept.
+- **After the last step** nothing asks any more: the text gets its own turn
+  right after, like one sent to an idle pea.
+- **No text is lost.** If the pea says nothing after a hand-over and the turn is
+  stopped, times out, fails or ends with `[[silent]]`, the texts are undelivered
+  again and the next turn answers them. When the server shuts down, that is the
+  first turn after the restart.
+
+With Claude this is a `PostToolUse` hook that returns the texts as
+`additionalContext`, and the same on `PostToolUseFailure`: a tool that fails
+reports only there. If handing over fails, it is logged and the turn goes on.
+
+### Bubbles
+
+One reply is one bubble: a pea says what it has to say in a single message,
+blank lines and all. Only when it has a second, clearly separate thing to say
+does it start one more, by writing `[[next]]` on a line of its own (never
+inside a fenced code block); the server ends the bubble there and opens the
+next. While streaming: create a message with status `streaming` and push
+`message.delta` events. Text between tool calls is its own bubble, so peas are
+told to work quietly and reply once at the end. Empty text makes no bubble.
+
+Each tool call is an `Activity` in the thread (`running`, then `ok`/`error`),
+with a human `title` ("ran `ls -la`", "searched the web for …", "remembered
+that …"). Built-in WebSearch/WebFetch calls are activities too.
+
+Status while a turn runs: `thinking` before any output, `typing` while text
+streams, `using_computer` / `browsing` / `remembering` / `sprouting` during the
+matching tool, back to `idle` at the end.
+
+### What the pea is told
+
+System prompt (frozen for the life of a segment, which keeps the prompt cache
+warm), roughly in this order:
+
+1. Who it is: name, persona, purpose. It is one of `<userName>`'s peas. It
+   texts casually: one short message per reply (a second only for a clearly
+   separate thought), little markdown, no headings. It says what it runs on if
+   asked; it never pretends to be human.
+2. What it can do: its computer (shared with the other peas, its home is
+   `/peas/<slug>`, `/shared` is common ground), the web, memory, routines,
+   sprouting peas, checking usage.
+3. How it works: the principles, and the list of skills it can open (see
+   Skills below).
+4. How memory works: the thread is endless; older parts are summarised below;
+   `recall` searches everything ever said; `remember` saves durable facts.
+5. Pinned and recent memories.
+6. The digest and recent segment summaries.
+7. The other peas (names and one-liners).
+
+Each turn's user message is a small envelope, so the pea always knows the time
+and who is speaking:
+
+```
+<now>Wed 30 Dec 2026, 4:12 PM EST</now>
+<gap>3 days since the last message</gap>          (only when notable)
+<message from="Sam">hey, how did that scrape go?</message>
+<reaction from="Sam" on="…first words of the message…">❤️</reaction>
+```
+
+Routines arrive as `<routine title="Morning briefing">…prompt…</routine>` with
+a line saying it may answer `[[silent]]` when there is nothing worth sending.
+Questions from other peas arrive as `<pea_message from="Mabel">…</pea_message>`
+(see Peas talking to each other).
+
+### Adding a CLI
+
+An adapter is one folder, `apps/server/src/features/clis/<id>/`, that makes a
+`Cli` (`features/engine/cli.ts`), plus its entries in the contract. It provides:
+
+- **No access to the host.** The rule that matters most. The CLI's own shell and
+  file tools are off, it does not read the host user's configuration, and it
+  gets a clean environment. The adapter checks what the CLI really offers and
+  refuses to run if there is more than web search and fetch, which may only
+  reach public addresses.
+- **`converse()`**: one turn, translated into `TurnEvent`s, with bare tool
+  names (`computer_exec`, `WebSearch`, `WebFetch`: `describe-tool.ts` and the
+  system prompt know them by these). It resumes a session, takes pictures, and
+  stops when the request's `abort` fires. Known errors become a `failed` event
+  with a `Failure` in plain words, such as how to sign in again.
+- **The pea's tools.** A `CliTool` is a name, a description, a zod shape and
+  `run(args, callId)`; offering them is up to the adapter. Claude takes them in
+  process. For Codex that would be an MCP server over HTTP, which only its own
+  children may reach. `callId` must be the `id` in the `tool_start` event, or
+  screenshots do not show up with their step.
+- **`incoming`**: a way to put texts in front of the model mid-turn. Call it
+  only when what it returns is sure to be seen, and let the turn go on if it
+  rejects. A CLI that cannot do this never calls it; texts then wait for the
+  next turn.
+- **Its own usage reading and prices**: usage events recorded through
+  `features/usage/service.ts`, prices in `pricing.ts`, and the context size
+  after each request through `onContextTokens`, which is what triggers a
+  rollover. The usage proxy reads Anthropic's responses, so it belongs to the
+  Claude adapter.
+- **`ask()`**: a one-off question without tools or history, for naming and
+  rollovers, and a cheap `smallModel` for the former.
+- **`health()`**: installed, signed in, and a hint when not. Asked on every page
+  load, so cached.
+- **`forget()`**: deletes its session files of a pea.
+- **`label` and `runsOn`**: its name, and what a pea says it runs on.
+
+In `packages/shared/src/models.ts` it needs an id and label in `CLIS` and
+`CLI_IDS`, and its models with their `cli`. `services.ts` lists the adapters by
+id, so the type checker asks for the new one.
+
+Those ids are closed lists that the web app checks. A page left open from
+before the new CLI was added refuses a bootstrap that names it, until it is
+refreshed. Ship the web build that knows the new ids one deploy ahead of the
+server that sends them.
+
+## Infinite memory
+
+The user sees one thread that never ends and never resets. Underneath:
+
+1. **Transcript.** Every message and activity is kept in SQLite forever, with
+   an FTS5 index over message text. This is the source of truth.
+2. **Segments.** The live context is a CLI session, resumed each turn.
+   The proxy reports the real context size after every request
+   (`input + cache_read + cache_creation` tokens of the latest request).
+3. **Rollover.** When a turn ends with the context above
+   `EDAMAME_ROTATE_AT_TOKENS` (default 100000), the server, in the background
+   (status `tidying`, which never blocks sending):
+   - asks the model to summarise the segment's transcript into a **segment
+     summary** (what happened, decisions, open threads, tone) and to extract
+     durable **memories** (deduplicated against existing ones);
+   - stores both, and when there are more than 5 segment summaries, folds the
+     oldest into the **digest** (one evolving document, about 1500 words max);
+   - clears the pea's session id.
+4. **Next turn** starts a fresh segment: new system prompt (updated memories,
+   digest, summaries) and the last ~40 thread messages replayed verbatim inside
+   `<recent_conversation>` ahead of the new message. From the pea's side the
+   conversation simply continues.
+5. **Recovery.** If resuming a session fails for any reason (missing file, CLI
+   error), fall back to step 4 immediately. The transcript makes this lossless.
+6. **Persona edits** (name, personality, purpose, model) also start a fresh
+   segment, since the system prompt is frozen per segment.
+
+Memory tools let the pea help itself: `remember`, `recall`, `forget`.
+The user can read, edit, pin, add and delete memories in the UI.
+
+## Tools a pea has (MCP server `pea`)
+
+| Tool                                                                    | Does                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `computer_exec`                                                         | Run a bash command on the computer. `command`, optional `timeout_seconds` (default 60, max 600), optional `cwd`. Returns exit code and combined output, trimmed head+tail to ~20k chars.                                                                                         |
+| `computer_write_file`                                                   | Write a text file on the computer (saves quoting gymnastics).                                                                                                                                                                                                                    |
+| `computer_read_file`                                                    | Read a text file (with offset/limit) from the computer.                                                                                                                                                                                                                          |
+| `browser_read`                                                          | Fast path for reading: render a URL and return its readable text, title and links, without touching the screen. For pages WebFetch cannot read.                                                                                                                                  |
+| `screen_*`                                                              | Use the desktop like a person: `screen_look` (screenshot), `screen_open` (launch the browser at a URL, or another app), `screen_click`, `screen_type`, `screen_key`, `screen_scroll`, `screen_drag`. Every action returns a fresh screenshot. One pea uses the screen at a time. |
+| `send_file`                                                             | Post a file from the computer into the thread (image preview or file chip). `screen_look` with `send: true` posts the screenshot the same way.                                                                                                                                   |
+| `use_skill`                                                             | Open one of its skills by name and get the how-to.                                                                                                                                                                                                                               |
+| `remember`                                                              | Save a durable memory: `text`, optional `kind`, `pinned`.                                                                                                                                                                                                                        |
+| `recall`                                                                | Full-text search over this pea's whole transcript and memories. Returns dated snippets.                                                                                                                                                                                          |
+| `memory_list`                                                           | Everything it remembers right now, with ids and dates. For tidying up: the list in the prompt is as old as the segment.                                                                                                                                                          |
+| `forget`                                                                | Delete a memory by id.                                                                                                                                                                                                                                                           |
+| `routine_create` / `routine_list` / `routine_update` / `routine_delete` | Manage this pea's own routines.                                                                                                                                                                                                                                                  |
+| `pea_create`                                                            | Sprout a new pea: optional `name`, `purpose`, `personality`, `intro` (what the new pea should say first). Enforces `maxPeas`.                                                                                                                                                    |
+| `pea_list`                                                              | The other peas.                                                                                                                                                                                                                                                                  |
+| `pea_message`                                                           | Ask another pea by name and get its answer (see below).                                                                                                                                                                                                                          |
+| `text_user`                                                             | Text the user while answering another pea, when that was asked for.                                                                                                                                                                                                              |
+| `usage_report`                                                          | Token and estimated cost usage, for itself or all peas, for a period.                                                                                                                                                                                                            |
+| `react`                                                                 | Put a tapback on the user's latest message.                                                                                                                                                                                                                                      |
+| `ask_for_help`                                                          | Hand the screen to the user for a step only a person can do. `reason` is one short sentence. Posts a `needs_help` note.                                                                                                                                                          |
+| `ask_for_login`                                                         | Ask the user for a sign-in, on the form that is on screen. `reason`, `fields` (label, kind), `replace` when the kept one did not work. Posts a `needs_login` note, or says the login is already there.                                                                           |
+| `login_type`                                                            | Type one field of the login for the site on screen into the box that has the keyboard. Answers with a screenshot, never the value.                                                                                                                                               |
+| `login_list`                                                            | Which sites there are kept logins for, and their fields.                                                                                                                                                                                                                         |
+| `ask_to_pay`                                                            | Pay at the checkout on screen. `what`, `amount` exactly as the page writes it. Posts a purchase card, or says to go ahead where the user always allows it (see Payment cards).                                                                                                   |
+| `card_type`                                                             | Enter one `part` of the allowed card (number, expiry, code, ...) into the box that has the keyboard. Answers with a screenshot, never the value.                                                                                                                                 |
+| `ask_first`                                                             | Ask for a yes before something that cannot be taken back. `what` is one or two short sentences. Posts an action card with Allow and Deny.                                                                                                                                        |
+
+## Peas talking to each other
+
+A pea asks another one by name with `pea_message`, and the answer is the
+tool's result. Ask and reply, no group chat and no inbox.
+
+**What the user sees.** One quiet activity line in both threads:
+"Communicated with Senna" where it was asked, "Communicated with Mabel" where
+it was answered. Tapping it shows who said what. The line always names the
+peas, also in a run of other steps. That is the whole disclosure: neither pea
+repeats the exchange, unless the user or the message asks for that. Both
+activities have the tool name `pea_message`; `peaExchange()` in the contract
+reads them.
+
+**The turn of the pea that is asked.**
+
+- It runs on its own live session, so it has its memory, tools and personality
+  and remembers the exchange. After a rollover the transcript tells it, words
+  included.
+- The message arrives as `<pea_message from="Mabel">…</pea_message>` with a note
+  that says who gets the answer. Another pea can ask and inform, but never give
+  permission on the user's behalf.
+- What it writes goes to the asker. It makes no bubble, no unread count and no
+  `lastMessage`. Its tool calls show in its thread as always.
+- `text_user` is the way to text the user from such a turn, for when the message
+  asks for that. It is offered in every turn, and refused in others, because
+  a changing list of tools would drop the prompt cache.
+- `ask_for_help`, `ask_for_login`, `ask_first` and a purchase that needs a yes are
+  refused there: nobody is waiting in that thread. The pea says in its answer what is missing.
+- What the user texts meanwhile is not handed over, but gets the next turn.
+- Its tokens count as its own, as chatting.
+
+**Order and limits** (`engine/exchanges.ts`).
+
+- One turn per pea still holds: a question waits behind what the other pea is
+  doing.
+- A pea that waits is not busy, so the turn it waits for runs in its place. It
+  can start even with a cap of 1, and nobody else gets that place meanwhile.
+- A pea cannot ask one that is waiting for it, directly or through others.
+- A question can be passed on once: a pea that was asked may ask a third, which
+  has to answer alone. All turns that come from one turn share 12 messages.
+- The wait ends after `EDAMAME_PEA_ANSWER_SECONDS` (default 600), queueing
+  included. The question is then taken back.
+- When the asker is stopped or composted, or its turn ends, the turn it asked for
+  is cancelled. When the other pea is stopped, fails or is composted, the asker
+  gets a tool error that says so.
+- Nothing is retried after a restart: it is not a message from the user.
+
+## Skills
+
+A skill is `apps/server/skills/<name>/SKILL.md`: a `name`, a `description` and
+the text. They are read when the server starts, and there are two sorts.
+
+- **Principles** (`always: true`) are in every system prompt, because they are
+  about moments a pea would not think to look something up: do not ask when
+  the step can be undone, check before saying done, question the assumption
+  after two failures, lead with the answer, learn a correction once.
+- **The rest** are listed by name and description, and opened with `use_skill`
+  when one fits. The user can also ask for one by starting a text with its
+  name, such as `/ketchup`.
+
+| Skill               | For                                                                |
+| ------------------- | ------------------------------------------------------------------ |
+| `ketchup`           | catching the user up, and what waits on them                       |
+| `bro`               | saying the last text again in plain words                          |
+| `grill-me`          | getting a fuzzy plan clear in few texts                            |
+| `pick-one`          | one recommendation instead of a survey                             |
+| `unslop`            | drafts that sound like the user                                    |
+| `teach`             | explaining something so it sticks                                  |
+| `show-me-your-work` | long jobs the user can trust without watching                      |
+| `good-routine`      | routines that only text when it is worth it                        |
+| `handoff`           | giving a job to another pea without explaining it twice            |
+| `sign-in`           | getting into a site, or back in, with the kept logins (see Logins) |
+| `buy-something`     | buying online with a saved card (see Payment cards)                |
+| `use-the-screen`    | getting a job done on a website by looking and clicking            |
+| `ask-another-pea`   | when to ask another pea, and how to write the message              |
+| `sprout-a-pea`      | whether to make a new pea, and briefing it well                    |
+| `tidy-memory`       | merging, correcting and dropping memories                          |
+| `check-yourself`    | "why didn't you text me", "why so much usage"                      |
+
+The CLI's own skills stay off (`skills: []`), so none of the host user's reach
+a pea. Sources and licences are in `apps/server/skills/LICENSES.md`.
+
+## The computer
+
+One small Linux **desktop**, shared by all peas, kept running beside them on
+the host. It is how peas get work done: a real browser, a terminal, a file
+manager, and whatever they install. It is not headless.
+
+**It is a tool, not a topic.** A person does not announce that they are
+opening their laptop. Peas never bring the computer up, never narrate using
+it, and never call it by a special name: they do the work and talk about the
+result. If the user asks how something was done, the pea answers plainly. The
+app follows the same rule: no screen of its own, no place-name, no "living in"
+anything. Peas live on the host (in the app, in the conversation).
+
+- **Runtime:** rootless Podman. Docker is a fallback nobody has tested. Allow `EDAMAME_CONTAINER_RUNTIME` to
+  override.
+- **Image:** built from `computer/Containerfile` on first use, Debian slim.
+  A lightweight desktop (XFCE: panel, window manager, file manager, terminal,
+  text editor) on a virtual display served by TigerVNC's `Xvnc` (one process
+  that is both the X server and the VNC server), Chromium as the browser, and
+  the input and capture tools (`xdotool`, a screenshot tool). Plus the usual
+  shell kit: bash, coreutils, curl, wget, git, jq, ripgrep, less, nano,
+  procps, unzip, zip, python3 + pip + venv, nodejs + npm, sqlite3,
+  ca-certificates, sudo. Keep it as small as that allows.
+- **Screen:** 1280x800, 24-bit. Screenshots go to the model at native size so
+  pixel coordinates map one to one. The desktop session starts with the
+  container and is restarted if it dies.
+- **Container:** name `edamame-computer`, hostname `computer`, user `pea` with
+  passwordless sudo (root in a rootless container is still an unprivileged
+  host user), memory limit 2 GB, pids limit, 2 CPUs. Named volumes for `/peas`
+  (each pea's home is `/peas/<slug>`) and `/shared`, so it keeps its state
+  across restarts. The browser profile lives on a volume too, so sign-ins
+  survive.
+- **Outlives the server:** under systemd the container is started in its own
+  scope (`systemd-run --user --scope`), so restarting the service does not kill
+  its network helper. At start the server checks that a running container
+  still has a network interface besides loopback and restarts it if not.
+- **No host access:** no host mounts beyond the volumes, no host network
+  mode, no published ports, no secrets in its environment. A firewall loaded
+  from outside keeps it from the host, the home network and the tailnet. It
+  must not be able to reach the server's port or the usage proxy.
+- **Shell:** `podman exec` with a timeout that really kills the process tree.
+  Every command is recorded (`ComputerCommand`) and pushed as a
+  `computer.command` event at start and end.
+- **Screen tools:** screenshots and input (`xdotool`) run through
+  `podman exec` against the display. Each action waits a moment for the
+  screen to settle, then returns a screenshot. One pea holds the screen at a
+  time (a lease that ends with its turn or after a short idle); another pea
+  asking meanwhile is told who has it and can use the shell instead.
+  `ComputerStatus.screenUserPeaId` says who has it.
+- **Seeing the screen**, modelled on how xAI's Grok Bot does it (their design
+  post: the more prominent the computer was, the more people felt they had to
+  supervise it, so they cut it down to a status icon, a side panel, and a
+  full-screen takeover, and removed every other control):
+  - _Signal._ While a pea is using the screen, a small screen icon appears in
+    that thread's header, in the accent green. It is not there otherwise.
+  - _Watch._ Tapping it opens the live screen: a pinned panel beside the
+    conversation on wide layouts, a full-screen sheet on a phone. View-only.
+    Closing it changes nothing: the pea keeps working.
+  - _Take over, hand back._ One button gives the user the mouse and keyboard;
+    the same button hands it back. No other controls.
+  - _Asking for help._ When a pea hits a step only a person can do (sign-in,
+    captcha, a code), it calls `ask_for_help` with a short reason. That posts a
+    `needs_help` note in the thread, shown as a card with an "Open the screen"
+    button. The user does only the blocked step and hands back
+    (`API.helpDone`). That marks the card as done, with a check mark where the
+    button was, and starts a turn for the pea with a note to look at the screen
+    and carry on: the user does not have to text it. Peas never ask for
+    passwords or codes in chat.
+  - _Plumbing._ `API.computerScreen` bridges the VNC stream to a
+    cookie-authenticated WebSocket by piping through `podman exec` (no
+    published port); several viewers may connect at once.
+    `API.computerScreenshot` returns one PNG.
+  - There is one screen, shared. A thread shows the icon only while its own
+    pea holds the screen. (Grok Bot gives each bot its own screen on the one
+    shared computer; that is a possible later step if peas start queueing.)
+- **Lifecycle:** the server ensures image and container exist and are running
+  lazily (first tool use) and at start in the background, reporting progress
+  through `computer.status`. A stopped computer is restarted on demand.
+  Building the image is slow on a Pi: it must never block chatting.
+
+## Logins
+
+When a site wants a sign-in, the user should not have to touch the browser.
+The pea asks, the user types into a private form in the thread, and the server
+enters it on the screen. The contract is `packages/shared/src/logins.ts`.
+
+**The rule:** what the user types is kept from the peas, and so from the
+company that runs the model. Not in a tool result, a prompt, a thread item, an
+activity, an event, a log line, the command history, an error message, or a
+picture of the screen. A pea only ever learns that a field was typed. What this
+does not cover is under "Limits".
+
+- **Asking.** With the screen on the sign-in form, the pea calls
+  `ask_for_login` with a short reason and the boxes it sees (label and kind,
+  `text`, `password` or `code` for a PIN, one-time code or token; the server
+  corrects the kind when the label says otherwise). The server, not the pea, reads which site the browser
+  is on. If a login for that site is already there, the tool says so and the
+  pea goes straight to typing. Otherwise it posts a `needs_login` message
+  (`text` is the reason, `login` the request), keeps the screen for the pea as
+  `ask_for_help` does, and the pea ends its turn.
+- **The form.** The card shows the site, one input per field (all but
+  `text` masked), a "Save for next time" checkbox (ticked by default) and Send / Not
+  now. `API.loginFill` stores the values, marks the request `filled` and starts
+  a turn for the pea with a note; `API.loginDecline` marks it `declined` and
+  tells the pea so. After either, the card shows only what happened, never a
+  value.
+- **Typing.** The pea clicks into a box and calls `login_type` with the field.
+  The server runs `login-field` on the computer, which asks the browser which
+  page and box has the keyboard and types the value only if the page is https,
+  its host is exactly the login's site, and the box fits: a password box for a
+  `password`, one line for a `code`. Before the first key it makes the box show
+  dots, whatever kind of box it is, and types nothing if that does not take. So
+  nothing of a login is on the screen in the clear, and a login is never typed
+  into another site. On refusal the pea gets the reason
+  and can click again or fall back to `ask_for_help`.
+- **Pictures.** Every picture a pea gets is cleaned first, on the page itself
+  (`computer/lib/pages.py`). Password, code, username and card number boxes
+  show dots, also when the user filled them in during a takeover. The names and
+  addresses entered with `login_type` (`text` fields of three characters or
+  more) are covered wherever that same site shows them, such as "Signing in as
+  ...", in its tab title and, by a bar over the top of the window, in the
+  address. This lasts as long as the login is kept. The page is checked again
+  after the picture is taken; if it cannot be checked, the pea gets no picture
+  but the reason. The user's own live view and screenshot are not cleaned.
+- **Keeping.** Saved logins live in the `logins` table, one per site, shared by
+  all peas (they share the browser too), with the values sealed with
+  AES-256-GCM under a key in the data directory (`vault.key`, mode 0600, made
+  on first use). A login that is not saved is held in memory only and dropped
+  after 30 minutes or a restart. Settings has a "Saved logins" list (site and
+  field labels, last used) where each can be deleted (`API.logins`,
+  `API.savedLogin`); there is no way to read a value back out.
+- **Limits, stated plainly.** A pea has the run of the computer the browser is
+  on, so one that set out to dig a password or a session out of the browser
+  could. This keeps logins out of the model's sight in normal use and out of
+  the chat history; it is not a wall against a pea that has been talked into
+  attacking its own browser. Everything else on a page a pea looks at does go
+  to the model: a signed-in inbox is as readable to it as to the user. A name
+  shown by another site, inside another site's frame or in an image is not
+  covered. The browser's own password manager and form filling are off.
+
+## Payment cards
+
+Peas can buy things with cards the user saved, and like logins they never see
+them. The contract is `packages/shared/src/cards.ts` and `approvals.ts`.
+
+- **Saving.** Settings, Keychain has the cards, and a purchase card in the chat
+  offers to add one when there is none. Number, holder, security code and
+  postcode are sealed with the same key as logins. Brand, last four digits and
+  expiry are kept readable for the user's own list. A pea learns only the name
+  the user gave the card.
+- **Asking.** At the checkout the pea calls `ask_to_pay` with what it buys and
+  the total. The server reads the site from the browser and refuses a total the
+  page does not say. The user gets a `needs_approval` message with the site, the
+  amount, a choice of card and Allow or Deny. "Always allow on this site" skips
+  the question there from then on, for every pea; the thread then gets a small
+  grey line instead. It is not offered on payment pages many shops share, such
+  as Stripe's own. Per card the user can turn asking off altogether.
+- **The lock.** A yes is a permit for one pea, one site and one card, for 30
+  minutes, held in memory. `card_type` types nothing without one, so a pea that
+  was talked into something cannot enter the card on a site the user did not
+  allow. Deleting a card, taking a site back or turning asking on again ends the
+  permits for that card.
+- **Typing.** `login-field` finds the box that has the keyboard in any frame of
+  that page, because shops leave the card to a payment company's frame. It
+  covers the box before the first key, writes the date the way the box wants
+  it, and sets month and year lists.
+- **Limits, stated plainly.** The permit is for a site, not an amount: the server
+  checks what the page says, but the shop charges what it charges, and could be
+  paid twice within the 30 minutes. A shop where the user's card is already on
+  file needs no card from here, so there only the pea's instructions hold. What
+  a pea could dig out of its own browser goes for a card typed there too (see
+  Logins).
+
+**Asking first.** `ask_first` posts the same kind of card for things that cannot
+be taken back: posting as the user, deleting what is theirs, changing an
+account. That is an instruction to the pea and not a lock, and no second model
+looks over its shoulder. Peas are meant to be free to get on with things.
+
+## Usage proxy
+
+This is part of the Claude adapter: only that opens a line through it. Every
+model call to Claude from every pea goes through the server's own proxy:
+
+- Mounted at `/proxy/:secret/:peaId/:turnId/*`, forwards to
+  `https://api.anthropic.com` untouched (streaming preserved, no buffering of
+  the response to the client).
+- **Only our own CLI children may use it.** It forwards whatever credential the
+  caller sends, so it must never be reachable from the network or the computer.
+  Behind `tailscale serve` every request looks like loopback, so the guard is
+  three checks: a random per-process secret in the path, a loopback source
+  address, and no forwarding headers (`X-Forwarded-For`, `Tailscale-User-Login`).
+- For `POST …/v1/messages`: parse the response (SSE `message_start` +
+  `message_delta` usage, or the JSON body when not streaming) and record a
+  usage event: pea, turn, kind (`chat`/`routine`/`memory`/`naming`), model,
+  input/output/cache-read/cache-write tokens, estimated cost, duration, status.
+- Also update the pea's live `contextTokens` from the latest request.
+- Estimated cost uses list prices per million tokens (input / output / cache
+  read): Opus 5.6 $4 / $20 / $0.20, Sonnet 5.6 $2 / $10 / $0.10, Haiku 5.5
+  $0.10 / $0.50 / $0.01, Fable 5.2 $8 / $40 / $0.20; cache writes at 1.25x
+  input (5 minute) and 2x input (1 hour). Keep the table in one module. It is
+  labelled an estimate everywhere: a subscription is not billed per token.
+- Utility calls (naming a pea, compaction) go through the same proxy with the
+  right kind, attributed to the pea they are for.
+
+`GET /api/usage` aggregates by pea, model, kind and day. Peas get the same
+numbers through `usage_report`.
+
+## Sprouting and names
+
+- First run: the server creates one pea automatically.
+- A pea created without a name gets one from the model: a realistic human
+  first name (varied origins, not already taken), plus a tagline, a
+  two-sentence personality, and a hue. One small JSON-only call. If it fails,
+  fall back to a built-in list so sprouting never fails.
+- The user can rename a pea to anything, any time.
+- A freshly sprouted pea sends the first message itself (a short hello in
+  character). When a pea sprouts another, both threads get a system note
+  ("Mabel sprouted Otis").
+- Deleting a pea ("compost") removes its thread, memories and routines; its
+  usage history stays.
+
+## Routines
+
+- Stored per pea: cron (with timezone), fixed interval (5 minutes minimum), or
+  one-off.
+- A scheduler in the server fires due routines; missed runs while the server
+  was down fire once on start, not once per missed slot.
+- Firing = a system note in the thread ("Routine · Morning briefing") and a
+  turn of kind `routine`. If the pea answers `[[silent]]`, no bubble is posted
+  and the run is recorded as `silent`.
+- Pea replies from a routine raise the unread count like any other message.
+- Created by the user in the UI or by the pea with `routine_create`.
+
+## Auth
+
+Single user. A passcode gates everything under `/api` (cookie session,
+HttpOnly). `EDAMAME_PASSCODE` sets it; if unset, one is generated on first run,
+stored in `data/`, and printed to the console. `EDAMAME_AUTH=off` disables auth
+when something else already guards the app. A loopback source address is never
+a reason to skip auth: behind `tailscale serve` everything arrives from
+loopback. The cookie is `Secure` only when the request came over HTTPS. The
+proxy route is exempt from the cookie and guarded as described above.
+
+## Hosting
+
+Made for a small always-on Linux machine at home; it is developed on a Raspberry
+Pi with 8 GB. A systemd user unit (`deploy/edamame.service`, installed by
+`deploy/deploy.sh`) runs one Bun process bound to `127.0.0.1`. From there it is
+published over HTTPS to a tailnet by `tailscale serve`, put behind another
+HTTPS proxy, or, with `deploy.sh --lan`, bound to the local network over plain
+HTTP. Releases live in `~/.local/share/edamame/releases`, state in
+`~/.local/share/edamame/data`, settings in `~/.local/share/edamame/edamame.env`.
+
+## Web app
+
+Dark mode only. It should feel like Messages on an iPhone that happens to be
+full of peas: cute, a little playful, never corporate.
+
+- **Phone first**, installable (manifest, icons, `viewport-fit=cover`, safe
+  areas, `100dvh`, keyboard-aware composer). From 900px wide, two panes like
+  Messages on a Mac: list on the left, thread on the right.
+- **Peas list**: big title, search, a row per pea (avatar, name, last message
+  preview, time, unread dot, live "typing…" preview), pinned peas on top,
+  compose button sprouts a new pea.
+- **Thread**: back chevron, centred avatar and name (tap for the contact
+  card), bubbles with tails and grouping, date separators, "Delivered" under
+  the last user message, typing bubble with three bouncing peas, composer with
+  attach, text field, round send button; stop button while a turn runs.
+  User bubbles are edamame green; pea bubbles are dark grey. Light markdown
+  in bubbles (bold, italics, links, inline code, code blocks, lists).
+- **Activities**: consecutive tool calls collapse into one quiet line between
+  bubbles ("ran 3 commands ›", "used the computer ›"); tapping opens a sheet
+  with each step, its output and its screenshot. No mention of where it ran.
+- **Tapbacks**: long-press or double-tap a bubble.
+- **Contact card** (sheet): big avatar, editable name, tagline, personality,
+  purpose, model picker, usage (today / 7 days / all time), routines (add,
+  edit, toggle, run now), memory (digest, memories with add/edit/pin/delete,
+  context meter), family (sprouted by / sprouts), compost.
+- **Usage** screen: totals, per-pea bars, daily chart, by model and kind.
+- **Settings**: your name, timezone, default model, the health of each CLI, and a
+  quiet "Behind the scenes" group: the computer's state, "See the screen",
+  and restart.
+- **Avatars**: a deterministic, drawn-in-SVG pea character per `avatarSeed` +
+  `hue` (face, cheeks, little leaf or accessory). No image files.
+- Empty, loading and error states all get the same care and the same voice.
+- **Never interrupted, updated when asked.** A service worker
+  (`apps/web/service-worker/`, written to `/sw.js` by the build) keeps the
+  whole build on the device: the app opens at once, and a page that is open
+  keeps every screen it has not loaded yet while the server is replaced under
+  it. It never answers for `/api`, `/proxy` or `/health`. A new version
+  downloads in the background and waits; the app then shows a small "Update
+  ready · Refresh" pill and switches only when that is tapped, or at the next
+  launch. Nothing reloads on its own under the user. It looks for a new
+  version when the event stream reconnects, when the app comes back to the
+  front, and every half hour. The build id is a hash of the build's files, so
+  a deploy that does not change the web app prompts nobody. Composer drafts
+  are kept in the tab's session storage, so a refresh loses nothing typed.
+  While the server is away the event stream retries and, on a cold start, so
+  does the first load.
+
+## Environment variables (server)
+
+| Var                            | Default             |                                |
+| ------------------------------ | ------------------- | ------------------------------ |
+| `PORT`                         | 7327                |                                |
+| `HOST`                         | `127.0.0.1`         | `0.0.0.0` to listen on the LAN |
+| `EDAMAME_DATA_DIR`             | `./data`            | db, uploads, pea dirs          |
+| `EDAMAME_PASSCODE`             | generated           |                                |
+| `EDAMAME_AUTH`                 | `on`                | `off` to disable               |
+| `EDAMAME_CLAUDE_BIN`           | `claude` on PATH    |                                |
+| `EDAMAME_DEFAULT_MODEL`        | `claude-opus-5-6`   |                                |
+| `EDAMAME_MAX_PEAS`             | 12                  |                                |
+| `EDAMAME_MAX_CONCURRENT_TURNS` | 2                   |                                |
+| `EDAMAME_ROTATE_AT_TOKENS`     | 100000              |                                |
+| `EDAMAME_CONTAINER_RUNTIME`    | auto (podman first) |                                |
+| `EDAMAME_COMPUTER_MEMORY`      | `2g`                |                                |

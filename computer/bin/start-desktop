@@ -1,0 +1,40 @@
+#!/bin/bash
+# The container's main process: keeps the display and each part of the desktop
+# running, and restarts whichever one dies. If the display itself goes, the
+# rest goes with it and comes back once it is up again.
+set -u
+source /usr/local/bin/desktop-env
+
+# Left behind when the container was stopped with the browser open.
+rm -f "$HOME"/.config/chromium/Singleton* /tmp/.X1-lock /tmp/.X11-unix/X1 "$DESKTOP_BUS"
+
+keep() {
+  while true; do
+    "$@" >/dev/null 2>&1
+    echo "$1 ended, starting it again"
+    sleep 1
+  done
+}
+
+keep_on_display() {
+  while true; do
+    until xset q >/dev/null 2>&1; do sleep 0.2; done
+    "$@" >/dev/null 2>&1
+    echo "$1 ended, starting it again"
+    sleep 1
+  done
+}
+
+keep dbus-daemon --session --nofork --nopidfile --address="$DBUS_SESSION_BUS_ADDRESS" &
+# No password: it listens inside the container only, where every process
+# already belongs to the peas. The way in is the server, which checks.
+keep Xvnc "$DISPLAY" -geometry "$SCREEN_SIZE" -depth 24 \
+  -rfbport "$VNC_PORT" -localhost -SecurityTypes None -AlwaysShared \
+  -AcceptSetDesktopSize=0 -desktop computer &
+keep_on_display xfsettingsd --replace --no-daemon &
+keep_on_display xfwm4 --replace &
+keep_on_display xfdesktop &
+keep_on_display xfce4-panel &
+
+trap 'kill $(jobs -p); exit 0' TERM INT
+wait

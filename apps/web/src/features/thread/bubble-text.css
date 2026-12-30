@@ -1,0 +1,88 @@
+/* Markdown inside bubbles. The markup comes from react-markdown, so it's
+   styled here by element instead of with classes. */
+.bubble-text {
+  overflow-wrap: anywhere;
+
+  > * + * {
+    margin-top: 0.5rem;
+  }
+  p,
+  li {
+    white-space: pre-line;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  strong {
+    font-weight: 600;
+  }
+  a {
+    color: var(--tint);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  ul,
+  ol {
+    padding-left: 1.25rem;
+    white-space: normal;
+  }
+  ul {
+    list-style: disc;
+  }
+  ol {
+    list-style: decimal;
+  }
+  li::marker {
+    color: var(--muted-foreground);
+  }
+  li + li {
+    margin-top: 0.125rem;
+  }
+  code {
+    border-radius: 0.375rem;
+    background: rgb(0 0 0 / 32%);
+    padding: 0.1em 0.35em;
+    font-family: var(--font-mono);
+    font-size: 0.82em;
+  }
+  pre {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-radius: 0.75rem;
+    background: rgb(0 0 0 / 38%);
+    padding: 0.5rem 0.75rem;
+    line-height: 1.45;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    overflow-wrap: normal;
+    white-space: pre;
+  }
+  blockquote {
+    border-left: 3px solid var(--muted-foreground);
+    padding-left: 0.625rem;
+  }
+  hr {
+    border-color: var(--input);
+  }
+  .scroll-x {
+    overflow-x: auto;
+  }
+  th,
+  td {
+    padding: 0.125rem 0.75rem 0.125rem 0;
+    text-align: left;
+    white-space: nowrap;
+  }
+}
+
+.bubble-text-user {
+  a,
+  li::marker {
+    color: inherit;
+  }
+}

@@ -1,4 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#16a34a"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">E</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f3b17" />
+      <stop offset="1" stop-color="#0f1c0c" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)" />
+  <circle cx="256" cy="240" r="116" fill="#74b83f" />
+  <ellipse cx="251" cy="233" rx="109" ry="107" fill="#9bd65f" />
+  <ellipse cx="198" cy="176" rx="25" ry="14" fill="#d8f5b4" transform="rotate(-38 198 176)" />
+  <path d="M256 132c-2-14 0-26 5-36" fill="none" stroke="#4f9a34" stroke-width="11" stroke-linecap="round" />
+  <path d="M260 98c8-28 40-37 68-24-8 29-40 42-68 24z" fill="#6cc24a" />
+  <path d="M260 98c-11-26-40-31-63-17 11 26 40 34 63 17z" fill="#58ab3c" />
+  <g fill="#1b2f12">
+    <ellipse cx="216" cy="222" rx="13" ry="17" />
+    <ellipse cx="296" cy="222" rx="13" ry="17" />
+  </g>
+  <g fill="#fff">
+    <circle cx="221" cy="215" r="5" />
+    <circle cx="301" cy="215" r="5" />
+  </g>
+  <g fill="#f08a72" opacity=".7">
+    <ellipse cx="186" cy="253" rx="18" ry="11" />
+    <ellipse cx="326" cy="253" rx="18" ry="11" />
+  </g>
+  <path d="M236 253q20 21 40 0" fill="none" stroke="#1b2f12" stroke-width="9" stroke-linecap="round" />
+  <path d="M74 268c112 62 252 62 364 0-34 104-96 156-182 156S108 372 74 268z" fill="#4c9a30" />
+  <path d="M74 268c112 62 252 62 364 0" fill="none" stroke="#8fd05a" stroke-width="12" stroke-linecap="round" />
+  <path d="M438 268c14-7 21-20 19-36" fill="none" stroke="#4c9a30" stroke-width="15" stroke-linecap="round" />
 </svg>

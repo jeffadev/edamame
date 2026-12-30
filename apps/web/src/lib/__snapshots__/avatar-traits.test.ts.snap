@@ -1,0 +1,26 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`avatarTraits > never changes: peas already out there keep their faces 1`] = `
+[
+  {
+    "cheeks": "round",
+    "extra": "none",
+    "eyeGap": 13,
+    "eyeY": 54,
+    "eyes": "tall",
+    "mouth": "grin",
+    "tilt": -6,
+    "topper": "beanie",
+  },
+  {
+    "cheeks": "round",
+    "extra": "brows",
+    "eyeGap": 15,
+    "eyeY": 55,
+    "eyes": "dots",
+    "mouth": "oh",
+    "tilt": -3,
+    "topper": "flower",
+  },
+]
+`;

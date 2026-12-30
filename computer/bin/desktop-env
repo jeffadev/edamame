@@ -1,0 +1,8 @@
+# Sourced by everything that needs to talk to the desktop.
+export HOME=/home/pea USER=pea LANG=C.UTF-8 SHELL=/bin/bash
+export DISPLAY=:1 SCREEN_SIZE=1280x800 VNC_PORT=5901
+export DESKTOP_BUS=/tmp/.desktop-bus
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$DESKTOP_BUS"
+export XDG_CURRENT_DESKTOP=XFCE XDG_CONFIG_DIRS=/etc/xdg XDG_RUNTIME_DIR=/tmp/.runtime-pea
+export NO_AT_BRIDGE=1 GTK_A11Y=none
+mkdir -p -m 0700 "$XDG_RUNTIME_DIR"

@@ -1,0 +1,129 @@
+"""login-field: types a saved login or card value into the box that has the keyboard.
+
+Reads one JSON object from stdin and answers with one on stdout.
+
+  {"do": "where"}
+      -> {"ok": true, "site": "github.com", "field": "password"}
+  {"do": "type", "site": "github.com", "kind": "password", "text": "..."}
+      -> {"ok": true}
+  {"do": "card", "site": "shop.com", "part": "number", "text": "..."}
+  {"do": "card", "site": "shop.com", "part": "expiry", "month": 4, "year": 2029}
+      -> {"ok": true}
+  {"do": "says", "site": "shop.com", "text": "23.90"}
+      -> {"ok": true, "says": true}
+
+A value only goes into a page that is served over https from the site it
+belongs to, a password only into a password box, and a code only into a box of
+one line. Whatever the box, it shows dots from before the first key is
+pressed. A card goes into the page of the site it was allowed for, also into a
+payment company's frame in that page. On refusal: {"ok": false, "reason": "..."}.
+"""
+import json
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/local/lib/edamame")
+import pages  # noqa: E402
+
+
+def answer(**fields):
+    json.dump(fields, sys.stdout)
+    sys.exit(0)
+
+
+def refuse(reason):
+    answer(ok=False, reason=reason)
+
+
+def where(login=None):
+    page = pages.focused_page(login)
+    if page is None:
+        refuse("No page has the keyboard: click into the box on the page first")
+    site = pages.host_of(page["url"])
+    if not site:
+        refuse("Logins are only filled in on https pages")
+    return site, page["field"], page["covered"]
+
+
+def type_value(action):
+    kind = action["kind"]
+    site, field, covered = where(
+        {"site": action["site"], "kind": kind}
+    )
+    if site != action["site"]:
+        refuse(f"That login belongs to {action['site']}, and this is {site}")
+    if field == "frame":
+        refuse("The box is inside an embedded frame, which cannot be checked")
+    if field == "none":
+        refuse("No box has the keyboard: click into it first")
+    if kind == "password" and field != "password":
+        refuse("A password only goes into a password box: click into it first")
+    if kind == "code" and field == "area":
+        refuse("A code does not go into a box of several lines")
+    if not covered:
+        refuse("This box cannot be kept from showing what is typed in it")
+    press_keys(action["text"])
+    answer(ok=True)
+
+
+def written(part, month, year, box):
+    """The expiry date, the way this box wants it."""
+    if part == "month":
+        return f"{month:02}"
+    has_long_year = "yyyy" in box["hint"].lower() or "jjjj" in box["hint"].lower()
+    if part == "year":
+        is_long = box["length"] == 4 or has_long_year
+        return str(year) if is_long else f"{year % 100:02}"
+    if box["length"] == 4:
+        return f"{month:02}{year % 100:02}"
+    return f"{month:02}/{year if has_long_year else f'{year % 100:02}'}"
+
+
+def type_card(action):
+    site, _, _ = where()
+    if site != action["site"]:
+        refuse(f"The card is allowed for {action['site']}, and this is {site}")
+    part, month, year = action["part"], action.get("month"), action.get("year")
+    box = pages.card_box(part, month, year)
+    if box is None or box["field"] in ("none", "frame"):
+        refuse("No box has the keyboard: click into it first")
+    if box["field"] == "list":
+        if not box["chosen"]:
+            refuse("That is a list without this in it: pick month or year")
+        answer(ok=True)
+    if not box["covered"]:
+        refuse("This box cannot be kept from showing what is typed in it")
+    is_date = part in ("expiry", "month", "year")
+    press_keys(written(part, month, year, box) if is_date else action["text"])
+    answer(ok=True)
+
+
+def press_keys(text):
+    result = subprocess.run(
+        ["xdotool", "type", "--delay", "8", "--file", "-"],
+        input=text,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if result.returncode != 0:
+        refuse("Typing did not work")
+
+
+def main():
+    action = json.load(sys.stdin)
+    try:
+        if action.get("do") == "type":
+            type_value(action)
+        if action.get("do") == "card":
+            type_card(action)
+        if action.get("do") == "says":
+            answer(ok=True, says=pages.page_says(action["site"], action["text"]))
+        site, field, _ = where()
+    except pages.PageError as error:
+        refuse(str(error))
+    answer(ok=True, site=site, field="text" if field == "area" else field)
+
+
+main()

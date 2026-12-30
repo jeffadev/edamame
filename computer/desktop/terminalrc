@@ -1,0 +1,7 @@
+[Configuration]
+FontName=DejaVu Sans Mono 11
+MiscCursorBlinks=FALSE
+MiscConfirmClose=FALSE
+MiscShowUnsafePasteDialog=FALSE
+ColorBackground=#1b2220
+ColorForeground=#d8e2d6

@@ -1,0 +1,289 @@
+"""One action on the desktop, then a screenshot. See `screen`."""
+import json
+import os
+import struct
+import subprocess
+import sys
+import time
+import zlib
+
+sys.path.insert(0, "/usr/local/lib/edamame")
+import pages  # noqa: E402
+
+WIDTH, HEIGHT = map(int, os.environ["SCREEN_SIZE"].split("x"))
+FRAME_SECONDS = 0.2
+# Fewer changed rows than this is a caret or a spinner, not a page loading.
+CALM_ROWS = HEIGHT // 20
+SETTLE_SECONDS = 3.0
+OPEN_SETTLE_SECONDS = 8.0
+WINDOW_SECONDS = 25.0
+CALM_FRAMES = 2
+PICTURE_TRIES = 5
+TASKBAR_SECONDS = 2.0
+SCROLL_BUTTONS = {"up": "4", "down": "5", "left": "6", "right": "7"}
+BUTTONS = {"left": "1", "middle": "2", "right": "3"}
+KEY_NAMES = {
+    "enter": "Return", "return": "Return", "esc": "Escape",
+    "escape": "Escape", "tab": "Tab", "space": "space",
+    "backspace": "BackSpace", "delete": "Delete", "del": "Delete",
+    "insert": "Insert", "home": "Home", "end": "End",
+    "pageup": "Prior", "page_up": "Prior", "pgup": "Prior",
+    "pagedown": "Next", "page_down": "Next", "pgdn": "Next",
+    "up": "Up", "down": "Down", "left": "Left", "right": "Right",
+    "arrowup": "Up", "arrowdown": "Down", "arrowleft": "Left",
+    "arrowright": "Right", "control": "ctrl", "ctrl": "ctrl",
+    "cmd": "ctrl", "command": "ctrl", "meta": "super", "win": "super",
+    "option": "alt", "alt": "alt", "shift": "shift", "super": "super",
+    "plus": "plus", "minus": "minus", "-": "minus", "=": "equal",
+    "/": "slash", ".": "period", ",": "comma",
+}
+APPS = {
+    "browser": (["chromium"], "chromium"),
+    "terminal": (["xfce4-terminal"], "xfce4-terminal"),
+    "files": (["thunar"], "thunar"),
+    "editor": (["mousepad"], "mousepad"),
+}
+
+
+def fail(message):
+    print(message, file=sys.stderr)
+    sys.exit(1)
+
+
+def xdotool(*args, check=True):
+    result = subprocess.run(
+        ["xdotool", *args], capture_output=True, text=True, timeout=120
+    )
+    if check and result.returncode != 0:
+        fail(result.stderr.strip() or f"xdotool {args[0]} failed")
+    return result.stdout.split()
+
+
+def capture(kind):
+    result = subprocess.run(
+        ["maim", f"--format={kind}"], capture_output=True, timeout=20
+    )
+    if result.returncode != 0:
+        fail("The screen is not up yet")
+    return result.stdout
+
+
+def painted_over(bitmap, bars):
+    """A PNG of an uncompressed BMP, as maim makes them, with grey bars."""
+    (start,) = struct.unpack_from("<I", bitmap, 10)
+    width, height, _, depth = struct.unpack_from("<iiHH", bitmap, 18)
+    size = depth // 8
+    stride = (width * size + 3) // 4 * 4
+    rows = []
+    for y in range(abs(height)):
+        # Upside down, unless the height is negative.
+        at = start + stride * (y if height < 0 else height - 1 - y)
+        row = bitmap[at:at + width * size]
+        rgb = bytearray(width * 3)
+        for channel in range(3):
+            rgb[channel::3] = row[2 - channel::size]
+        for left, top, wide, high in bars:
+            first, last = max(0, left), min(width, left + wide)
+            if top <= y < top + high and first < last:
+                rgb[first * 3:last * 3] = b"\x77" * (3 * (last - first))
+        rows.append(b"\0" + rgb)
+
+    def chunk(name, data):
+        check = zlib.crc32(name + data)
+        return struct.pack(">I", len(data)) + name + data + struct.pack(">I", check)
+
+    header = struct.pack(">IIBBBBB", width, abs(height), 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(b"".join(rows), 6))
+        + chunk(b"IEND", b"")
+    )
+
+
+def private_picture(texts_by_site):
+    """A picture without what logins put on the pages in it."""
+    picture, painted = None, []
+    for _ in range(PICTURE_TRIES):
+        try:
+            showing, bars = pages.hide_logins(texts_by_site)
+        except pages.PageError as error:
+            fail(str(error))
+        if picture and not showing and bars == painted:
+            return picture
+        if showing:
+            # The page has drawn it, the display may be a frame behind, and
+            # the taskbar more.
+            deadline = time.monotonic() + TASKBAR_SECONDS
+            while pages.names_show(texts_by_site) and time.monotonic() < deadline:
+                time.sleep(0.05)
+            time.sleep(0.3)
+        painted = bars
+        picture = painted_over(capture("bmp"), bars) if bars else capture("png")
+    fail("There is no picture: the page keeps changing. Look again in a moment.")
+
+
+def changed_rows(before, after):
+    if before == after:
+        return 0
+    stride = len(after) // HEIGHT
+    return sum(
+        before[i:i + stride] != after[i:i + stride]
+        for i in range(0, len(after), stride)
+    )
+
+
+def settle(limit):
+    deadline = time.monotonic() + limit
+    frame, calm = capture("bmp"), 0
+    while calm < CALM_FRAMES and time.monotonic() < deadline:
+        time.sleep(FRAME_SECONDS)
+        following = capture("bmp")
+        calm = calm + 1 if changed_rows(frame, following) < CALM_ROWS else 0
+        frame = following
+
+
+def point(action, x="x", y="y"):
+    px, py = round(action[x]), round(action[y])
+    if not (0 <= px < WIDTH and 0 <= py < HEIGHT):
+        fail(f"({px}, {py}) is off the screen, which is {WIDTH}x{HEIGHT}")
+    return str(px), str(py)
+
+
+def windows(window_class):
+    return xdotool(
+        "search", "--onlyvisible", "--class", window_class, check=False
+    )
+
+
+def launch(command, cwd):
+    subprocess.Popen(
+        command,
+        cwd=cwd if os.path.isdir(cwd) else "/shared",
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def wait_for_window(is_there):
+    deadline = time.monotonic() + WINDOW_SECONDS
+    while time.monotonic() < deadline:
+        if is_there():
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def browse(url, new_tab, cwd):
+    open_windows = windows("chromium")
+    if not open_windows:
+        launch(["chromium", url or "about:blank"], cwd)
+        if not wait_for_window(lambda: windows("chromium")):
+            fail("The browser did not open")
+        time.sleep(1.5)
+        return
+    xdotool("windowactivate", "--sync", open_windows[-1])
+    if new_tab:
+        xdotool("key", "ctrl+t")
+        time.sleep(0.4)
+    if url:
+        xdotool("key", "ctrl+l")
+        xdotool("type", "--delay", "4", url)
+        # Drops whatever the address bar suggested beyond what was typed.
+        xdotool("key", "Delete", "Return")
+        time.sleep(0.6)
+
+
+def open_app(action):
+    app, target, cwd = action["app"], action.get("target"), action["cwd"]
+    if app == "browser":
+        browse(target, action.get("new_tab", False), cwd)
+        return
+    if app in APPS:
+        command, window_class = APPS[app]
+        before = set(windows(window_class))
+        extra = [target] if target else [cwd] if app == "files" else []
+        launch([*command, *extra], cwd)
+        opened = wait_for_window(lambda: set(windows(window_class)) - before)
+    else:
+        before = set(windows("."))
+        launch(["bash", "-c", app if not target else f"{app} \"$0\"", target or ""], cwd)
+        opened = wait_for_window(lambda: set(windows(".")) - before)
+    if not opened:
+        fail(f"{app} did not open a window")
+    time.sleep(0.5)
+
+
+def chord(keys):
+    names = []
+    for part in keys.replace(" ", "").split("+"):
+        lower = part.lower()
+        function_key = lower[:1] == "f" and lower[1:].isdigit()
+        names.append(
+            KEY_NAMES.get(lower, lower.upper() if function_key else part)
+        )
+    # A capital in a chord means the key, not shift: Ctrl+L is ctrl+l.
+    if len(names) > 1 and len(names[-1]) == 1:
+        names[-1] = names[-1].lower()
+    return "+".join(names)
+
+
+def click(action):
+    x, y = point(action)
+    button = BUTTONS[action.get("button", "left")]
+    repeat = "2" if action.get("double") else "1"
+    # Not --sync: it waits for a move that never comes when already there.
+    xdotool("mousemove", x, y, "sleep", "0.05",
+            "click", "--repeat", repeat, "--delay", "80", button)
+
+
+def scroll(action):
+    x, y = point(action)
+    xdotool("mousemove", x, y)
+    button = SCROLL_BUTTONS[action["direction"]]
+    xdotool("click", "--repeat", str(action["amount"]), "--delay", "30", button)
+
+
+def drag(action):
+    x1, y1 = point(action, "from_x", "from_y")
+    x2, y2 = point(action, "to_x", "to_y")
+    middle = [str((int(a) + int(b)) // 2) for a, b in ((x1, x2), (y1, y2))]
+    xdotool("mousemove", x1, y1, "mousedown", "1", "sleep", "0.1",
+            "mousemove", *middle, "sleep", "0.1",
+            "mousemove", x2, y2, "sleep", "0.1", "mouseup", "1")
+
+
+def type_text(action):
+    xdotool("type", "--delay", "8", "--", action["text"])
+
+
+def press(action):
+    xdotool("key", "--delay", "40", *map(chord, action["keys"].split(" ")))
+
+
+ACTIONS = {
+    "look": lambda action: None,
+    "open": open_app,
+    "click": click,
+    "type": type_text,
+    "key": press,
+    "scroll": scroll,
+    "drag": drag,
+}
+
+
+def main():
+    action = json.load(sys.stdin)
+    ACTIONS[action["do"]](action)
+    if action["do"] != "look":
+        settle(OPEN_SETTLE_SECONDS if action["do"] == "open" else SETTLE_SECONDS)
+    # Without "hide" it is for the user, who may see everything.
+    hide = action.get("hide")
+    sys.stdout.buffer.write(
+        capture("png") if hide is None else private_picture(hide)
+    )
+
+
+main()

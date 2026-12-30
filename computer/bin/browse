@@ -1,0 +1,86 @@
+#!/usr/bin/python3 -I
+"""browse URL: prints the title, readable text and links of a rendered page."""
+import html.parser
+import os
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+
+LOAD_SECONDS = 45
+RENDER_BUDGET_MS = 8000
+MAX_LINKS = 60
+
+
+class PageParser(html.parser.HTMLParser):
+    def __init__(self, base):
+        super().__init__()
+        self.base, self.title, self.links = base, "", []
+        self.in_title, self.href, self.label = False, None, ""
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "title" and not self.title:
+            self.in_title = True
+        if tag == "a":
+            self.href, self.label = dict(attrs).get("href"), ""
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
+        if tag == "a" and self.href:
+            url = urllib.parse.urljoin(self.base, self.href)
+            label = " ".join(self.label.split())
+            if url.startswith("http") and label:
+                self.links.append((label[:100], url))
+            self.href = None
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title += data
+        if self.href:
+            self.label += data
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: browse URL")
+    url = sys.argv[1] if "://" in sys.argv[1] else f"https://{sys.argv[1]}"
+    with tempfile.TemporaryDirectory() as profile:
+        try:
+            page = subprocess.run(
+                [
+                    "chromium", "--headless=new", "--no-sandbox",
+                    "--disable-gpu", "--disable-dev-shm-usage",
+                    "--disable-extensions", "--no-first-run",
+                    f"--user-data-dir={profile}",
+                    f"--virtual-time-budget={RENDER_BUDGET_MS}",
+                    "--window-size=1280,1600", "--dump-dom", url,
+                ],
+                capture_output=True, timeout=LOAD_SECONDS, check=False,
+                # See desktop/chromium-flags: with the port it never ends.
+                env={**os.environ, "BROWSER_OFF_SCREEN": "1"},
+            )
+        except subprocess.TimeoutExpired:
+            sys.exit(f"{url} took longer than {LOAD_SECONDS}s to load")
+    dom = page.stdout
+    if not dom.strip():
+        detail = page.stderr.decode("utf-8", "replace").strip().splitlines()
+        sys.exit("could not load the page\n" + "\n".join(detail[-5:]))
+    parser = PageParser(url)
+    parser.feed(dom.decode("utf-8", "replace"))
+    text = subprocess.run(
+        ["w3m", "-dump", "-T", "text/html", "-I", "UTF-8", "-O", "UTF-8", "-cols", "120"],
+        input=dom, capture_output=True, check=False,
+    ).stdout.decode("utf-8", "replace")
+    print(f"Title: {' '.join(parser.title.split())}\nURL: {url}\n")
+    print(text.strip())
+    links = list(dict.fromkeys(parser.links))
+    if links:
+        print("\nLinks:")
+        for label, link in links[:MAX_LINKS]:
+            print(f"- {label}: {link}")
+        if len(links) > MAX_LINKS:
+            print(f"({len(links) - MAX_LINKS} more links)")
+
+
+main()

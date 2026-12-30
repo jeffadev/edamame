@@ -1,0 +1,65 @@
+import type { Pea } from "@edamame/shared/peas"
+import { Link } from "@tanstack/react-router"
+import { ChevronLeft, ChevronRight } from "lucide-react"
+import type { Ref } from "react"
+
+import { PeaAvatar } from "@/components/pea/pea-avatar"
+import { useLive } from "@/lib/live/store"
+
+import { ScreenSignal } from "./screen-signal"
+
+interface ThreadHeaderProps {
+  pea: Pea
+  onOpenCard: () => void
+  ref: Ref<HTMLElement>
+}
+
+const MAX_BADGE = 99
+
+export function ThreadHeader({ pea, onOpenCard, ref }: ThreadHeaderProps) {
+  const unreadElsewhere = useLive((state) =>
+    Object.values(state.peas).reduce(
+      (sum, other) => sum + (other.id === pea.id ? 0 : other.unreadCount),
+      0,
+    ),
+  )
+  return (
+    <header
+      ref={ref}
+      className="absolute inset-x-0 top-0 z-10 flex justify-center border-b blur-bar pt-(--safe-top)"
+    >
+      <Link
+        to="/"
+        aria-label={
+          unreadElsewhere > 0
+            ? `Back to peas, ${String(unreadElsewhere)} unread`
+            : "Back to peas"
+        }
+        className="absolute top-(--safe-top) left-1 flex h-13 min-w-11 items-center rounded-full pr-2 text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50 wide:hidden"
+      >
+        <ChevronLeft className="size-9" strokeWidth={2.1} />
+        {unreadElsewhere > 0 && (
+          <span className="-ml-1 flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-primary px-1.5 text-[14px] text-primary-foreground tabular-nums">
+            {Math.min(unreadElsewhere, MAX_BADGE)}
+          </span>
+        )}
+      </Link>
+      <button
+        type="button"
+        onClick={onOpenCard}
+        aria-label={`${pea.name}, contact card`}
+        className="flex flex-col items-center gap-0.5 rounded-2xl px-4 pt-1.5 pb-2 outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-60"
+      >
+        <PeaAvatar seed={pea.avatarSeed} hue={pea.hue} className="size-13" />
+        <span className="flex max-w-60 items-center text-[13px]">
+          <span className="truncate">{pea.name}</span>
+          <ChevronRight
+            aria-hidden="true"
+            className="-mr-1 size-3.5 shrink-0 text-muted-foreground"
+          />
+        </span>
+      </button>
+      <ScreenSignal peaId={pea.id} />
+    </header>
+  )
+}

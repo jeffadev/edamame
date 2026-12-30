@@ -1,0 +1,4 @@
+#!/bin/bash
+# Connects stdin and stdout to the desktop's VNC port, for the live view.
+source /usr/local/bin/desktop-env
+exec socat -b 65536 STDIO "TCP:127.0.0.1:$VNC_PORT,nodelay"
