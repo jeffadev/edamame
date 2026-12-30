@@ -17,9 +17,10 @@ use a real Linux desktop to get things done, ask each other for help, and can
 make new peas.
 
 It is self-hosted, for one person: one process on a machine you own (a
-Raspberry Pi will do), opened from your phone or laptop. The peas think with
-[Claude](https://claude.com), through the Claude CLI you sign in to on that
-machine.
+Raspberry Pi will do), opened from your phone or laptop. The peas think
+with an AI command-line tool you are already signed in to on that machine, so
+they run on the subscription you have. No API key. Today that is the Claude CLI;
+edamame is built so [others can be added](#other-clis).
 
 - [What peas can do](#what-peas-can-do)
 - [Before you start](#before-you-start)
@@ -74,23 +75,20 @@ You need:
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A Linux machine that stays on**                       | With systemd, on x86-64 or ARM64. edamame is developed on a Raspberry Pi with 8 GB of memory. The peas' desktop may use up to 2 GB, and its image takes about 1.5 GB of disk. |
 | **[Bun](https://bun.sh)**                               | Tested with 1.5.                                                                                                                                                              |
-| **[The Claude CLI](https://code.claude.com/docs)**      | Signed in, with a Claude subscription or an Anthropic Console account.                                                                                                        |
+| **[The Claude CLI](https://code.claude.com/docs)**      | Signed in with your Claude subscription. The only CLI supported so far.                                                                                                       |
 | **[Podman](https://podman.io)**, rootless, with `passt` | Runs the peas' desktop. Tested with Podman 5.7. Without it you can still chat.                                                                                                |
 | **git, curl and rsync**                                 |                                                                                                                                                                               |
 
-**About your Claude account.** Everything the peas do counts against it, also
-routines that run while you sleep. The Usage screen shows how much.
+**About your subscription.** edamame runs the CLI on your machine with your own
+login, and never stores that login. Everything the peas do counts against your
+plan's limits, also routines that run while you sleep. The Usage screen shows how
+much. Your provider's terms apply to your account;
+[Anthropic's](https://code.claude.com/docs/en/legal-and-compliance) point apps
+built on its Agent SDK, as edamame is, to API billing. Do not run edamame for
+other people on your login.
 
-edamame uses Anthropic's Agent SDK with whatever login the CLI has. It never
-reads, stores or passes on your credentials to anyone but Anthropic. Anthropic
-[says](https://code.claude.com/docs/en/legal-and-compliance) subscription logins
-are for ordinary, individual use of its own apps, and that products built on the
-Agent SDK should use API billing. Whether a personal, self-hosted app counts as
-the first is not spelled out. To be on the safe side, sign in with API billing.
-Either way, read the terms: it is your account. Do not run edamame for other
-people on your login.
-
-edamame is an independent project, not made or endorsed by Anthropic.
+edamame is an independent project, not made or endorsed by Anthropic or any other
+provider.
 
 ## Install
 
@@ -110,8 +108,7 @@ On Fedora: `sudo dnf install git curl rsync podman passt`, and the same two
 **2. Sign in to Claude.** Open a new terminal, so the new commands are found.
 
 ```bash
-claude auth login             # with your Claude subscription
-claude auth login --console   # or: with API billing
+claude auth login
 ```
 
 **3. Get edamame and start it.**
@@ -366,6 +363,16 @@ ends for you.
 | [`computer`](computer)                     | the image of the desktop, and its firewall                                        |
 | [`deploy`](deploy)                         | the install script and the systemd unit                                           |
 | [`docs/SPEC.md`](docs/SPEC.md)             | how it all works, and why                                                         |
+
+### Other CLIs
+
+The part that runs the peas does not know Claude: it talks to a CLI through one
+small interface, and each CLI is an adapter in a folder of its own. A pea's model
+decides which CLI it runs on, so peas on different ones can live side by side.
+
+Only the Claude adapter exists so far. [Adding a CLI](docs/SPEC.md#adding-a-cli)
+says what another one has to do. The rule that matters most: a pea must never get
+the CLI's own access to your files and shell.
 
 ## Work on it
 
