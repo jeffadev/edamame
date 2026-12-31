@@ -68,7 +68,7 @@ there, open an issue with what `edamame doctor` says.
   the server enters it on the page. The pea is not told what you typed.
 - **Shop.** Ask for wide trousers on sale and swipe through cards with pictures,
   prices and links.
-- **Work together.** Peas ask each other things and make new peas.
+- **Work together.** Peas ask each other things, make new peas and rename them.
 - **Use skills.** Text `/ketchup` to be caught up or `/pick-one` for a decision.
   [All the skills](apps/server/skills).
 

@@ -12,7 +12,7 @@ First, is a new pea right?
 
 Sprout one only when they want it. You may suggest it once.
 
-It starts with no memory of anything said here, and you cannot change it afterwards. You can send it a message, but what you write now is what it lives by.
+It starts with no memory of anything said here. You can send it a message later, or change its purpose with pea_update, but what you write now is what it starts from.
 
 - purpose: what it looks after, what a good job looks like, and what it should leave alone. Add the facts and likes from this thread that the job needs. If something should happen on a schedule, say that it should set up its own routine, and when. Write it to the pea, as "you".
 - personality: leave it out unless they asked for one or the job calls for it. Then say how it talks, not a life story.

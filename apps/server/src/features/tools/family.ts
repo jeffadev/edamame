@@ -3,8 +3,9 @@ import { TAPBACKS } from "@edamame/shared/thread"
 import { usagePeriodSchema, type UsageTotals } from "@edamame/shared/usage"
 import { z } from "zod"
 
-import { NotFoundError } from "../../lib/errors"
+import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors"
 import type { ToolContext } from "../engine/turn"
+import { pickPea } from "../peas/match"
 import { defineTool, type ToolDeps } from "./define-tool"
 
 function describeTotals(totals: UsageTotals) {
@@ -43,6 +44,60 @@ export function createFamilyTools({ pea }: ToolContext, deps: ToolDeps) {
           },
         )
         return `Sprouted ${created.name} (${created.tagline || "no tagline"}). They are texting hello in their own thread.`
+      },
+    ),
+    defineTool(
+      "pea_update",
+      "Change a pea: its name, tagline, personality or purpose. Works on yourself too. Give only what changes, and change only what the user asked for. A pea whose personality or purpose you change lives by the new one from its next text on.",
+      {
+        pea: z
+          .string()
+          .trim()
+          .min(1)
+          .describe("Its name now, as in pea_list. Your own for yourself"),
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(PEA_NAME_MAX)
+          .optional()
+          .describe("The new name"),
+        tagline: z.string().trim().max(120).optional(),
+        personality: z.string().trim().max(4000).optional(),
+        purpose: z.string().trim().max(2000).optional(),
+      },
+      async ({ pea: wanted, ...changes }) => {
+        const all = await roster.list()
+        const target = pickPea(all, wanted)
+        const fields = Object.keys(changes)
+        if (fields.length === 0) {
+          throw new BadRequestError(
+            "Say what to change: name, tagline, personality or purpose.",
+          )
+        }
+        const { name } = changes
+        const wantedName = name?.toLowerCase()
+        if (
+          all.some(
+            (other) =>
+              other.id !== target.id && other.name.toLowerCase() === wantedName,
+          )
+        ) {
+          throw new ConflictError(
+            `Another pea is called ${name ?? ""} already. Pick another name, or rename that one first.`,
+          )
+        }
+        const after = await peas.update(target.id, changes)
+        const who = target.id === pea.id ? "You are" : `${target.name} is`
+        const renamed = after.name === target.name ? [] : ["name"]
+        const rest = fields.filter((field) => field !== "name")
+        return [
+          ...renamed.map(() => `${who} now called ${after.name}.`),
+          ...(rest.length ? [`Changed: ${rest.join(", ")}.`] : []),
+          ...(renamed.length + rest.length
+            ? []
+            : ["That is its name already."]),
+        ].join(" ")
       },
     ),
     defineTool("pea_list", "List all peas.", {}, async () => {

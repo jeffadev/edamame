@@ -18,6 +18,32 @@ export function matchPeas<Item extends Named>(peas: Item[], wanted: string) {
   return bySlug ? [bySlug] : named
 }
 
+/** The one pea among these that somebody means, if that is clear. */
+function pickOne<Item extends Named>(peas: Item[], wanted: string) {
+  const [found, ...more] = matchPeas(peas, wanted)
+  if (found && more.length > 0) {
+    const slugs = [found, ...more].map((pea) => pea.slug).join(", ")
+    throw new BadRequestError(
+      `There is more than one ${found.name}. Use a folder name instead: ${slugs}.`,
+    )
+  }
+  return found
+}
+
+/** The pea somebody means, the one asking included. */
+export function pickPea<Item extends Named>(all: Item[], wanted: string) {
+  const found = pickOne(all, wanted)
+  if (found) {
+    return found
+  }
+  const names = all.map((pea) => pea.name).join(", ")
+  throw new AppError(
+    404,
+    "NOT_FOUND",
+    `There is no pea called ${wanted}. There is: ${names}.`,
+  )
+}
+
 /** The other pea somebody means. Throws with a hint when that is not clear. */
 export function pickOtherPea<Item extends Named>(
   all: Item[],
@@ -25,15 +51,9 @@ export function pickOtherPea<Item extends Named>(
   wanted: string,
 ) {
   const others = all.filter((pea) => pea.id !== selfId)
-  const [found, ...more] = matchPeas(others, wanted)
-  if (found && more.length === 0) {
-    return found
-  }
+  const found = pickOne(others, wanted)
   if (found) {
-    const slugs = [found, ...more].map((pea) => pea.slug).join(", ")
-    throw new BadRequestError(
-      `There is more than one ${found.name}. Use a folder name instead: ${slugs}.`,
-    )
+    return found
   }
   if (matchPeas(all, wanted).length > 0) {
     throw new BadRequestError("That is you. Name another pea.")

@@ -244,6 +244,14 @@ export const DESCRIPTIONS: Record<string, Description> = {
     title: (name) => `sprouted ${name || "a new pea"}`,
     doing: (name) => `sprouting ${name || "a new pea"}`,
   },
+  pea_update: {
+    kind: "pea",
+    status: "thinking",
+    subject: "pea",
+    title: (name) => `edited ${name ? `${name}'s` : "a"} contact card`,
+    doing: (name) => `editing ${name ? `${name}'s` : "a"} contact card`,
+    failed: (name) => `tried to edit ${name ? `${name}'s` : "a"} contact card`,
+  },
   pea_list: {
     kind: "pea",
     status: "thinking",
