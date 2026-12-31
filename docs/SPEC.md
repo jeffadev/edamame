@@ -354,7 +354,8 @@ The user can read, edit, pin, add and delete memories in the UI.
 
 Things to choose from are looked at, not read. `show_finds` posts one message with
 `finds`: a row of numbered cards, each with a picture, title, price, note and a
-link to its own page. A tap shows the picture large. The numbers are there so that
+link to its own page. The row never wraps: it is swiped, or stepped through with
+arrows where there is a mouse. A tap shows the picture large. The numbers are there so that
 "2 and 4" is an answer; the transcript keeps them for the pea.
 
 - `computer/bin/page-pictures` gets the pictures. It loads each page in a hidden

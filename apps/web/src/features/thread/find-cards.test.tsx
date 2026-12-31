@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import { FindCards } from "./find-cards"
 
@@ -30,7 +30,14 @@ const FINDS = [
 
 describe("FindCards", () => {
   beforeAll(() => {
-    // jsdom has no dialogs.
+    // jsdom has no layout and no dialogs.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn()
+        disconnect = vi.fn()
+      },
+    )
     Object.assign(HTMLDialogElement.prototype, {
       showModal(this: HTMLDialogElement) {
         this.open = true
