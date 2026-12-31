@@ -61,8 +61,9 @@ there, open an issue with what `edamame doctor` says.
   card.
 - **Run routines.** "Text me the weather at 8", or "check that shop every six hours,
   only tell me if it is under $150".
-- **Use a computer.** Peas share a desktop with a browser, a terminal and files. You
-  can watch, and take over the mouse and keyboard.
+- **Use a computer.** Peas share a desktop with a browser, a terminal and files. Each
+  has its own browser window, so several can browse at once. You can watch, and take
+  over the mouse and keyboard.
 - **Sign in and pay.** You type a password or card number into a private form, and
   the server enters it on the page. The pea is not told what you typed.
 - **Shop.** Ask for wide trousers on sale and swipe through cards with pictures,

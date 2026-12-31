@@ -1,8 +1,7 @@
 # Sourced by Debian's chromium launcher. There is no GPU here, and no keyring.
 export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --disable-gpu --password-store=basic --no-first-run --no-default-browser-check --hide-crash-restore-bubble --start-maximized --force-dark-mode --renderer-process-limit=6"
-# The port only listens inside this machine. login-field asks it which page and
-# box has the keyboard, and screen has it hide logins before a picture. For the
-# browser on the screen only: a headless one would not exit with it.
+# The port only listens inside this machine. browser-hands uses the pages through
+# it. For the browser on the screen only: a headless one would not exit with it.
 if [ -z "${BROWSER_OFF_SCREEN:-}" ]; then
   export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --remote-debugging-port=9222"
 fi

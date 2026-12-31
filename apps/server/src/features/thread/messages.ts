@@ -5,7 +5,8 @@ import type {
 
 import { BadRequestError } from "../../lib/errors"
 import type { AttachmentsService } from "../attachments/service"
-import { type ComputerService, computerUploadPath } from "../computer/service"
+import { computerUploadPath } from "../computer/files"
+import type { ComputerService } from "../computer/service"
 import type { Engine } from "../engine/engine"
 import type { Roster } from "../peas/roster"
 import type { ThreadService } from "./service"

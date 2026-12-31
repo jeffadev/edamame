@@ -66,56 +66,66 @@ export function readLoginFieldAnswer<Answer>(
   return parsed.data
 }
 
-/** The request goes in on stdin only: arguments show up in process lists. */
+/** The request is about the page this pea is on. It goes in on stdin only: arguments show up in process lists. */
 export function runLoginField(
   runtime: RuntimeName,
+  peaId: string,
   request: object,
   timeoutMs: number,
 ) {
   return runRuntime(
     runtime,
     ["exec", "-i", "--user", "pea", COMPUTER_CONTAINER, "login-field"],
-    { stdin: JSON.stringify(request), timeoutMs },
+    { stdin: JSON.stringify({ ...request, pea: peaId }), timeoutMs },
   )
 }
 
 /** Which site and kind of box has the keyboard. */
 export async function readFocusedPage(
   runtime: RuntimeName,
+  peaId: string,
 ): Promise<FocusedPage> {
-  const result = await runLoginField(runtime, { do: "where" }, WHERE_TIMEOUT_MS)
+  const request = { do: "where" }
+  const result = await runLoginField(runtime, peaId, request, WHERE_TIMEOUT_MS)
   return readLoginFieldAnswer(result, whereSchema)
 }
 
 /** Types a value, if the page and the box are the ones it belongs in. */
 export async function typeLoginField(
   runtime: RuntimeName,
+  peaId: string,
   { site, kind, text }: LoginEntry,
 ) {
   const request = { do: "type", site, kind, text }
   readLoginFieldAnswer(
-    await runLoginField(runtime, request, TYPE_TIMEOUT_MS),
+    await runLoginField(runtime, peaId, request, TYPE_TIMEOUT_MS),
     typedSchema,
   )
 }
 
 /** Types part of a card, also into a payment company's frame in that page. */
-export async function typeCardField(runtime: RuntimeName, entry: CardEntry) {
+export async function typeCardField(
+  runtime: RuntimeName,
+  peaId: string,
+  entry: CardEntry,
+) {
   const request = { do: "card", ...entry }
   readLoginFieldAnswer(
-    await runLoginField(runtime, request, TYPE_TIMEOUT_MS),
+    await runLoginField(runtime, peaId, request, TYPE_TIMEOUT_MS),
     typedSchema,
   )
 }
 
-/** Whether the page in front, of this site, has the text on it. */
+/** Whether the pea's page, if of this site, has the text on it. */
 export async function readPageSays(
   runtime: RuntimeName,
+  peaId: string,
   site: string,
   text: string,
 ) {
   const result = await runLoginField(
     runtime,
+    peaId,
     { do: "says", site, text },
     WHERE_TIMEOUT_MS,
   )

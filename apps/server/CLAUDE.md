@@ -8,7 +8,7 @@ Bun + Hono API with Drizzle ORM (SQLite). The contract with the web app is `pack
 - `features/clis/<id>/`: one adapter per CLI. `claude/` is the only place that imports the Agent SDK. See "Adding a CLI" in the spec.
 - Only `features/thread/service.ts` writes to threads, so every change is announced over SSE.
 - Peas must never touch the host: no built-in tools beyond WebSearch and WebFetch, clean env for the CLI (`lib/claude-env.ts`), `verbatimPrompts` on, no host mounts on the computer.
-- `features/computer`: `lifecycle.ts` gets the container running, `exec.ts` runs commands, `screen.ts` acts on the desktop, `screen-lease.ts` lets one pea at a time do so, `screen-socket.ts` is the live view.
+- `features/computer`: `lifecycle.ts` gets the container running, `exec.ts` runs commands, `screen.ts` acts for a pea in the browser or on the desktop, `screen-users.ts` keeps who is on it (many in the browser, one action at a time on the desktop), `screen-socket.ts` is the live view.
 - `features/logins`: `vault.ts` seals what the user kept, `requests.ts` takes their answer, `computer/login-field.ts` enters it. A value the user typed never reaches a pea and is never recorded: not in a prompt, tool result, thread item, event, command history, log line or error message.
 - `features/cards` keeps payment cards the same way and hands out permits to pay: only `entryFor` gives a value out, and only to the screen. `features/approvals` takes the user's Allow or Deny.
 - `features/diagnostics` keeps what goes wrong: call `report()` with facts, never content. Hard rule: nothing reaches the sink (PostHog) except through `toSharedReport`, which allows by list. Mark a message as `ownMessage` only when it is a fixed sentence of ours.

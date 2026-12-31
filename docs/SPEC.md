@@ -318,37 +318,37 @@ The user can read, edit, pin, add and delete memories in the UI.
 
 ## Tools a pea has (MCP server `pea`)
 
-| Tool                                                                    | Does                                                                                                                                                                                                                                                                             |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `computer_exec`                                                         | Run a bash command on the computer. `command`, optional `timeout_seconds` (default 60, max 600), optional `cwd`. Returns exit code and combined output, trimmed head+tail to ~20k chars.                                                                                         |
-| `computer_write_file`                                                   | Write a text file on the computer (saves quoting gymnastics).                                                                                                                                                                                                                    |
-| `computer_read_file`                                                    | Read a text file (with offset/limit) from the computer.                                                                                                                                                                                                                          |
-| `browser_read`                                                          | Fast path for reading: render a URL and return its readable text, title and links, without touching the screen. For pages WebFetch cannot read.                                                                                                                                  |
-| `screen_*`                                                              | Use the desktop like a person: `screen_look` (screenshot), `screen_open` (launch the browser at a URL, or another app), `screen_click`, `screen_type`, `screen_key`, `screen_scroll`, `screen_drag`. Every action returns a fresh screenshot. One pea uses the screen at a time. |
-| `send_file`                                                             | Post a file from the computer into the thread (image preview or file chip). `screen_look` with `send: true` posts the screenshot the same way.                                                                                                                                   |
-| `show_finds`                                                            | Show up to 12 things to choose from as cards: `title`, `url`, optional `price`, `note`, `picture`. See Finds.                                                                                                                                                                    |
-| `use_skill`                                                             | Open one of its skills by name and get the how-to.                                                                                                                                                                                                                               |
-| `remember`                                                              | Save a durable memory: `text`, optional `kind`, `pinned`.                                                                                                                                                                                                                        |
-| `recall`                                                                | Full-text search over this pea's whole transcript and memories. Returns dated snippets.                                                                                                                                                                                          |
-| `memory_list`                                                           | Everything it remembers right now, with ids and dates. For tidying up: the list in the prompt is as old as the segment.                                                                                                                                                          |
-| `forget`                                                                | Delete a memory by id.                                                                                                                                                                                                                                                           |
-| `routine_create` / `routine_list` / `routine_update` / `routine_delete` | Manage this pea's own routines.                                                                                                                                                                                                                                                  |
-| `pea_create`                                                            | Sprout a new pea: optional `name`, `purpose`, `personality`, `intro` (what the new pea should say first). Enforces `maxPeas`.                                                                                                                                                    |
-| `pea_list`                                                              | The other peas.                                                                                                                                                                                                                                                                  |
-| `pea_message`                                                           | Ask another pea by name and get its answer (see below).                                                                                                                                                                                                                          |
-| `text_user`                                                             | Text the user in the middle of work: a heads-up before a long job, or a quick answer to a text that came in. Also the way to text them while answering another pea, when that was asked for.                                                                                     |
-| `usage_report`                                                          | Token and estimated cost usage, for itself or all peas, for a period.                                                                                                                                                                                                            |
-| `react`                                                                 | Put a tapback on the user's latest message.                                                                                                                                                                                                                                      |
-| `ask_for_help`                                                          | Hand the screen to the user for a step only a person can do. `reason` is one short sentence. Posts a `needs_help` note.                                                                                                                                                          |
-| `ask_for_login`                                                         | Ask the user for a sign-in, on the form that is on screen. `reason`, `fields` (label, kind), `replace` when the kept one did not work. Posts a `needs_login` note, or says the login is already there.                                                                           |
-| `login_type`                                                            | Type one field of the login for the site on screen into the box that has the keyboard. Answers with a screenshot, never the value.                                                                                                                                               |
-| `login_list`                                                            | Which sites there are kept logins for, and their fields.                                                                                                                                                                                                                         |
-| `ask_to_pay`                                                            | Pay at the checkout on screen. `what`, `amount` exactly as the page writes it. Posts a purchase card, or says to go ahead where the user always allows it (see Payment cards).                                                                                                   |
-| `card_type`                                                             | Enter one `part` of the allowed card (number, expiry, code, ...) into the box that has the keyboard. Answers with a screenshot, never the value.                                                                                                                                 |
-| `details_list`                                                          | What the user calls their saved details, with city, region and country.                                                                                                                                                                                                          |
-| `fill_details`                                                          | Fill the form on screen with the user's saved name, email, phone and address (see Your details). Answers with what went in, what is still needed, and a screenshot.                                                                                                              |
-| `details_type`                                                          | The same for one `part`, into the box that has the keyboard.                                                                                                                                                                                                                     |
-| `ask_first`                                                             | Ask for a yes before something that cannot be taken back. `what` is one or two short sentences. Posts an action card with Allow and Deny.                                                                                                                                        |
+| Tool                                                                    | Does                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `computer_exec`                                                         | Run a bash command on the computer. `command`, optional `timeout_seconds` (default 60, max 600), optional `cwd`. Returns exit code and combined output, trimmed head+tail to ~20k chars.                                                                                                                                              |
+| `computer_write_file`                                                   | Write a text file on the computer (saves quoting gymnastics).                                                                                                                                                                                                                                                                         |
+| `computer_read_file`                                                    | Read a text file (with offset/limit) from the computer.                                                                                                                                                                                                                                                                               |
+| `browser_read`                                                          | Fast path for reading: render a URL and return its readable text, title and links, without touching the screen. For pages WebFetch cannot read.                                                                                                                                                                                       |
+| `screen_*`                                                              | Use the browser and the desktop like a person: `screen_look` (screenshot), `screen_open` (launch the browser at a URL, or another app), `screen_click`, `screen_type`, `screen_key`, `screen_scroll`, `screen_drag`. Every action returns a fresh screenshot. Each pea has its own browser window; the rest of the desktop is shared. |
+| `send_file`                                                             | Post a file from the computer into the thread (image preview or file chip). `screen_look` with `send: true` posts the screenshot the same way.                                                                                                                                                                                        |
+| `show_finds`                                                            | Show up to 12 things to choose from as cards: `title`, `url`, optional `price`, `note`, `picture`. See Finds.                                                                                                                                                                                                                         |
+| `use_skill`                                                             | Open one of its skills by name and get the how-to.                                                                                                                                                                                                                                                                                    |
+| `remember`                                                              | Save a durable memory: `text`, optional `kind`, `pinned`.                                                                                                                                                                                                                                                                             |
+| `recall`                                                                | Full-text search over this pea's whole transcript and memories. Returns dated snippets.                                                                                                                                                                                                                                               |
+| `memory_list`                                                           | Everything it remembers right now, with ids and dates. For tidying up: the list in the prompt is as old as the segment.                                                                                                                                                                                                               |
+| `forget`                                                                | Delete a memory by id.                                                                                                                                                                                                                                                                                                                |
+| `routine_create` / `routine_list` / `routine_update` / `routine_delete` | Manage this pea's own routines.                                                                                                                                                                                                                                                                                                       |
+| `pea_create`                                                            | Sprout a new pea: optional `name`, `purpose`, `personality`, `intro` (what the new pea should say first). Enforces `maxPeas`.                                                                                                                                                                                                         |
+| `pea_list`                                                              | The other peas.                                                                                                                                                                                                                                                                                                                       |
+| `pea_message`                                                           | Ask another pea by name and get its answer (see below).                                                                                                                                                                                                                                                                               |
+| `text_user`                                                             | Text the user in the middle of work: a heads-up before a long job, or a quick answer to a text that came in. Also the way to text them while answering another pea, when that was asked for.                                                                                                                                          |
+| `usage_report`                                                          | Token and estimated cost usage, for itself or all peas, for a period.                                                                                                                                                                                                                                                                 |
+| `react`                                                                 | Put a tapback on the user's latest message.                                                                                                                                                                                                                                                                                           |
+| `ask_for_help`                                                          | Hand the screen to the user for a step only a person can do. `reason` is one short sentence. Posts a `needs_help` note.                                                                                                                                                                                                               |
+| `ask_for_login`                                                         | Ask the user for a sign-in, on the form that is on screen. `reason`, `fields` (label, kind), `replace` when the kept one did not work. Posts a `needs_login` note, or says the login is already there.                                                                                                                                |
+| `login_type`                                                            | Type one field of the login for the site on screen into the box that has the keyboard. Answers with a screenshot, never the value.                                                                                                                                                                                                    |
+| `login_list`                                                            | Which sites there are kept logins for, and their fields.                                                                                                                                                                                                                                                                              |
+| `ask_to_pay`                                                            | Pay at the checkout on screen. `what`, `amount` exactly as the page writes it. Posts a purchase card, or says to go ahead where the user always allows it (see Payment cards).                                                                                                                                                        |
+| `card_type`                                                             | Enter one `part` of the allowed card (number, expiry, code, ...) into the box that has the keyboard. Answers with a screenshot, never the value.                                                                                                                                                                                      |
+| `details_list`                                                          | What the user calls their saved details, with city, region and country.                                                                                                                                                                                                                                                               |
+| `fill_details`                                                          | Fill the form on screen with the user's saved name, email, phone and address (see Your details). Answers with what went in, what is still needed, and a screenshot.                                                                                                                                                                   |
+| `details_type`                                                          | The same for one `part`, into the box that has the keyboard.                                                                                                                                                                                                                                                                          |
+| `ask_first`                                                             | Ask for a yes before something that cannot be taken back. `what` is one or two short sentences. Posts an action card with Allow and Deny.                                                                                                                                                                                             |
 
 ## Finds
 
@@ -361,8 +361,7 @@ link to its own page. A tap shows the picture large. The numbers are there so th
   tab of the browser that is on the screen, since many shops turn away a headless
   one, and takes the picture the page gives for sharing, else the largest on it.
   When the page draws the same picture in the colour its address asks for, that.
-  The screen does not change, so the pea needs no turn with it. If the browser
-  is closed, a headless one does it.
+  Nothing on the screen changes. If the browser is closed, a headless one does it.
 - The app never loads a picture from a shop: that would tell the shop who looks.
   They are saved as attachments. They are not sent to the model.
 - The same picture on several pages is a logo and is dropped. A card without a
@@ -509,12 +508,36 @@ anything. Peas live on the host (in the app, in the conversation).
 - **Shell:** `podman exec` with a timeout that really kills the process tree.
   Every command is recorded (`ComputerCommand`) and pushed as a
   `computer.command` event at start and end.
-- **Screen tools:** screenshots and input (`xdotool`) run through
-  `podman exec` against the display. Each action waits a moment for the
-  screen to settle, then returns a screenshot. One pea holds the screen at a
-  time (a lease that ends with its turn or after a short idle); another pea
-  asking meanwhile is told who has it and can use the shell instead.
-  `ComputerStatus.screenUserPeaId` says who has it.
+- **Screen tools** work in one of two places, whichever the pea last opened
+  something in with `screen_open`. Each action waits for the picture to settle,
+  then returns it.
+  - _The browser_ is one Chromium for all, so a sign-in counts for every pea,
+    with a window for each pea, so any number can work at the same time. (One
+    profile cannot be open in two browsers, and copying sign-ins between
+    browsers signs people out.) `computer/bin/browser-hands` keeps running and
+    does it all over the DevTools port, on the page itself: it does not use the
+    mouse or keyboard of the desktop, and the window can be behind others. It
+    keeps hold of each page, because a page that loses the keyboard between two
+    actions closes its menus. What opens in a pea's window, or from one of its
+    pages, is that pea's too. While the user watches
+    another pea, small windows open as tabs.
+  - _What the user types stays where they type it._ A click by a pea makes its
+    window ask for the desktop's keyboard. So only the windows of the pea the
+    user is watching are on the workspace that is shown; all others are on a
+    second one, where the window manager ignores such requests
+    (`computer/lib/windows.py`, `desktop/xfconf/xfwm4.xml`).
+  - The picture is of the page alone. Its title, address and the pea's other
+    tabs stand under it in words, without what logins put there. So do the things
+    the desktop draws: a dialog (Enter or Escape), a file the page asks for
+    (`screen_type` takes its path) and an open list (the keyboard picks). Keys for
+    tabs, back and reload are done by `browser-hands`.
+  - At most four peas have a window open, for the memory. The next one gets the
+    place of the one idle longest; when all are at work it is told to wait.
+  - _The desktop_ (terminal, files, editor) has one mouse and keyboard
+    (`xdotool`). Peas take turns there, action by action, each getting its own
+    window back first. They stay off it while another pea waits for the user's
+    help there, and for a minute after the user last used the mouse or keyboard.
+  - `ComputerStatus.screenUserPeaIds` says who is using the screen.
 - **Seeing the screen**, modelled on how xAI's Grok Bot does it (their design
   post: the more prominent the computer was, the more people felt they had to
   supervise it, so they cut it down to a status icon, a side panel, and a
@@ -538,9 +561,9 @@ anything. Peas live on the host (in the app, in the conversation).
     cookie-authenticated WebSocket by piping through `podman exec` (no
     published port); several viewers may connect at once.
     `API.computerScreenshot` returns one PNG.
-  - There is one screen, shared. A thread shows the icon only while its own
-    pea holds the screen. (Grok Bot gives each bot its own screen on the one
-    shared computer; that is a possible later step if peas start queueing.)
+  - _Whose window._ A thread shows the icon while its own pea uses the screen,
+    and opens that pea's window (`?pea=` on `API.computerScreen`). It stays in
+    front while it is watched, whatever the others open.
 - **Lifecycle:** the server ensures image and container exist and are running
   lazily (first tool use) and at start in the background, reporting progress
   through `computer.status`. A stopped computer is restarted on demand.
@@ -573,8 +596,8 @@ does not cover is under "Limits".
   tells the pea so. After either, the card shows only what happened, never a
   value.
 - **Typing.** The pea clicks into a box and calls `login_type` with the field.
-  The server runs `login-field` on the computer, which asks the browser which
-  page and box has the keyboard and types the value only if the page is https,
+  The server runs `login-field` on the computer, which asks the pea's page
+  which box has the keyboard and types the value only if the page is https,
   its host is exactly the login's site, and the box fits: a password box for a
   `password`, one line for a `code`. Before the first key it makes the box show
   dots, whatever kind of box it is, and types nothing if that does not take. So
@@ -586,8 +609,8 @@ does not cover is under "Limits".
   show dots, also when the user filled them in during a takeover. The names and
   addresses entered with `login_type` (`text` fields of three characters or
   more) are covered wherever that same site shows them, such as "Signing in as
-  ...", in its tab title and, by a bar over the top of the window, in the
-  address. This lasts as long as the login is kept. The page is checked again
+  ...", in its title and in its address. On a picture of the desktop a bar over the
+  top of the window covers the address. This lasts as long as the login is kept. The page is checked again
   after the picture is taken; if it cannot be checked, the pea gets no picture
   but the reason. The user's own live view and screenshot are not cleaned.
 - **Keeping.** Saved logins live in the `logins` table, one per site, shared by

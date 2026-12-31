@@ -20,6 +20,7 @@ import { ScreenSheet } from "./screen-sheet"
 
 const session = { setControl: vi.fn(), pressKey: vi.fn(), close: vi.fn() }
 let handlers: ScreenHandlers | null = null
+let shownPeaId: string | null = null
 
 const RUNNING: ComputerStatus = {
   state: "running",
@@ -31,6 +32,7 @@ const RUNNING: ComputerStatus = {
   memoryLimitBytes: null,
   cpuPercent: null,
   screen: null,
+  screenUserPeaIds: [],
   screenUserPeaId: null,
 }
 
@@ -59,7 +61,8 @@ describe("LiveScreen", () => {
     setApi({
       ...createMockApi(),
       loadScreen: () =>
-        Promise.resolve((_target, given) => {
+        Promise.resolve((_target, peaId, given) => {
+          shownPeaId = peaId
           handlers = given
           return session
         }),
@@ -79,10 +82,23 @@ describe("LiveScreen", () => {
     expect(session.setControl).toHaveBeenLastCalledWith(false)
   })
 
+  it("turns to another pea's window without opening anew", async () => {
+    watchScreen("mabel")
+    await openAndConnect()
+    expect(shownPeaId).toBe("mabel")
+    act(() => {
+      watchScreen("otis")
+    })
+    await vi.waitFor(() => {
+      expect(shownPeaId).toBe("otis")
+    })
+    expect(session.close).toHaveBeenCalledOnce()
+  })
+
   it("opens in control for a stuck pea, and says when you're done", async () => {
     const user = userEvent.setup()
     const onHandBack = vi.fn()
-    helpOnScreen(onHandBack)
+    helpOnScreen("mabel", onHandBack)
     await openAndConnect()
     expect(session.setControl).toHaveBeenLastCalledWith(true)
     await user.click(screen.getByRole("button", { name: "Hand back" }))
@@ -96,7 +112,7 @@ describe("LiveScreen", () => {
     HTMLDialogElement.prototype.showModal = vi.fn()
     HTMLDialogElement.prototype.close = vi.fn()
     const onHandBack = vi.fn()
-    helpOnScreen(onHandBack)
+    helpOnScreen("mabel", onHandBack)
     render(<ScreenSheet />)
     await userEvent.click(
       screen.getByRole("button", { name: "Hand back", hidden: true }),
@@ -107,7 +123,7 @@ describe("LiveScreen", () => {
 
   it("never stays in control after closing, nor counts as done", async () => {
     const onHandBack = vi.fn()
-    helpOnScreen(onHandBack)
+    helpOnScreen("mabel", onHandBack)
     const { unmount } = await openAndConnect()
     await userEvent.click(
       screen.getByRole("button", { name: "Close the screen" }),
@@ -115,12 +131,14 @@ describe("LiveScreen", () => {
     unmount()
     expect(onHandBack).not.toHaveBeenCalled()
     expect(session.close).toHaveBeenCalledOnce()
-    act(watchScreen)
+    act(() => {
+      watchScreen()
+    })
     expect(useScreenView.getState().isControlling).toBe(false)
   })
 
   it("comes back by itself, still in control, after a drop", async () => {
-    helpOnScreen(vi.fn())
+    helpOnScreen("mabel", vi.fn())
     await openAndConnect()
     const first = handlers
     session.setControl.mockClear()

@@ -62,7 +62,13 @@ export function BehindTheScenes() {
           detail={computer.detail ?? undefined}
           value={text}
         />
-        <Row title="See the screen" tone="tint" onClick={watchScreen} />
+        <Row
+          title="See the screen"
+          tone="tint"
+          onClick={() => {
+            watchScreen()
+          }}
+        />
         <Row
           title="Restart"
           tone="tint"

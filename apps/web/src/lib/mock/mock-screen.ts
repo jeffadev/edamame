@@ -5,7 +5,7 @@ const FRAME_MS = 200
 
 /** A stand-in for the live screen: whatever the demo's pea looked at last. */
 export function mockScreen(currentPicture: () => string): OpenScreen {
-  return (target, { onConnect }) => {
+  return (target, _peaId, { onConnect }) => {
     const picture = document.createElement("img")
     picture.alt = ""
     picture.draggable = false

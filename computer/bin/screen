@@ -1,5 +1,6 @@
 #!/bin/bash
-# screen: reads one JSON action from stdin, does it on the desktop, waits for
-# the picture to settle and writes a PNG of the whole screen to stdout.
+# screen: reads one JSON action from stdin and does it, in the pea's own
+# browser window or on the desktop ("on"). Waits for the picture to settle and
+# writes {"picture": base64 PNG or null, "note": "..."} to stdout.
 source /usr/local/bin/desktop-env
 exec /usr/bin/python3 -I /usr/local/bin/screen-action

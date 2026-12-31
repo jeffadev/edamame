@@ -35,7 +35,7 @@ async function setup() {
   const hidden: HiddenTexts[] = []
   computer.screenAction = (_pea, _turnId, _action, hide) => {
     hidden.push(hide)
-    return Promise.resolve(PNG)
+    return Promise.resolve({ picture: PNG, note: "" })
   }
   computer.focusedPage = () => Promise.resolve({ ...page })
   computer.typeLogin = (_pea, _turnId, entry) => {

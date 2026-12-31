@@ -1,25 +1,20 @@
-"""The browser's pages, over its DevTools port: which box has the keyboard,
-and keeping what a login put on a page out of every picture of it.
+"""What the browser's pages are asked: which box has the keyboard, and to keep
+what a login put on them out of every picture.
 
-Shared by `login-field` and `screen`. Hiding is done by the page itself, so
-the text is never drawn: boxes show dots, and the same text elsewhere on the
-page, such as "Signing in as ...", becomes a bar. Only the address bar is out
-of a page's reach: that one is reported, for the picture to be painted over.
+Hiding is done by the page itself, so the text is never drawn: boxes show dots,
+and the same text elsewhere on the page, such as "Signing in as ...", becomes a
+bar. Only the address bar is out of a page's reach: that one is reported, for a
+picture of the whole desktop to be painted over.
 """
-import base64
 import concurrent.futures
 import contextlib
 import json
-import os
-import socket
-import struct
 import subprocess
 import time
 import urllib.parse
-import urllib.request
 
-DEVTOOLS = "http://127.0.0.1:9222"
-TIMEOUT_SECONDS = 5
+import devtools
+
 # For a form to react to what was filled in.
 FORM_SECONDS = 0.8
 
@@ -462,135 +457,6 @@ class PageError(Exception):
     """Says why in words for a pea, and never quotes what was to be hidden."""
 
 
-def read_exactly(stream, count):
-    data = stream.read(count)
-    if len(data) != count:
-        raise OSError("The browser hung up")
-    return data
-
-
-def read_frame(stream):
-    first, second = read_exactly(stream, 2)
-    length = second & 0x7F
-    if length == 126:
-        (length,) = struct.unpack(">H", read_exactly(stream, 2))
-    elif length == 127:
-        (length,) = struct.unpack(">Q", read_exactly(stream, 8))
-    return first & 0x0F, read_exactly(stream, length)
-
-
-def send_frame(connection, text):
-    payload = text.encode()
-    mask = os.urandom(4)
-    masked = bytes(byte ^ mask[i % 4] for i, byte in enumerate(payload))
-    if len(payload) < 126:
-        header = struct.pack(">BB", 0x81, 0x80 | len(payload))
-    elif len(payload) < 65536:
-        header = struct.pack(">BBH", 0x81, 0x80 | 126, len(payload))
-    else:
-        header = struct.pack(">BBQ", 0x81, 0x80 | 127, len(payload))
-    connection.sendall(header + mask + masked)
-
-
-class Session:
-    """The DevTools of one target, over its socket."""
-
-    def __init__(self, connection, stream):
-        self.connection, self.stream, self.last = connection, stream, 0
-
-    def call(self, method, **params):
-        self.last += 1
-        send_frame(
-            self.connection,
-            json.dumps({"id": self.last, "method": method, "params": params}),
-        )
-        while True:
-            opcode, payload = read_frame(self.stream)
-            if opcode == 0x8:
-                raise OSError("The browser hung up")
-            if opcode == 0x1:
-                message = json.loads(payload)
-                if message.get("id") == self.last:
-                    if "error" in message:
-                        raise OSError("The page did not do it")
-                    return message.get("result", {})
-
-    def evaluate(self, expression, context=None):
-        result = self.call(
-            "Runtime.evaluate",
-            expression=expression,
-            returnByValue=True,
-            awaitPromise=True,
-            **({} if context is None else {"contextId": context}),
-        )
-        if "exceptionDetails" in result:
-            raise OSError("The page did not run it")
-        return result.get("result", {}).get("value")
-
-    def inner_frames(self):
-        """A place to run scripts in each frame inside this one.
-
-        In a world of our own. Runtime.enable would list the page's own ones,
-        but sites can notice that, and turn away what they take for a bot.
-        """
-        def walk(tree):
-            for child in tree.get("childFrames", []):
-                yield child["frame"]["id"]
-                yield from walk(child)
-
-        for frame in walk(self.call("Page.getFrameTree")["frameTree"]):
-            with contextlib.suppress(OSError):
-                yield self.call(
-                    "Page.createIsolatedWorld", frameId=frame, worldName="edamame"
-                )["executionContextId"]
-
-
-@contextlib.contextmanager
-def session(socket_url):
-    url = urllib.parse.urlparse(socket_url)
-    with socket.create_connection(
-        (url.hostname, url.port), timeout=TIMEOUT_SECONDS
-    ) as connection:
-        key = base64.b64encode(os.urandom(16)).decode()
-        connection.sendall(
-            (
-                f"GET {url.path} HTTP/1.1\r\nHost: {url.netloc}\r\n"
-                "Upgrade: websocket\r\nConnection: Upgrade\r\n"
-                f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
-            ).encode()
-        )
-        stream = connection.makefile("rb")
-        if b" 101 " not in stream.readline():
-            raise OSError("The browser refused the connection")
-        while stream.readline() not in (b"\r\n", b""):
-            pass
-        yield Session(connection, stream)
-
-
-def evaluate(socket_url, expression):
-    with session(socket_url) as page:
-        return page.evaluate(expression)
-
-
-def open_pages(types=("page",)):
-    """The tabs, as DevTools lists them. None when no browser is open.
-
-    Frames of another site are listed on their own, as type "iframe".
-    """
-    try:
-        with urllib.request.urlopen(
-            f"{DEVTOOLS}/json", timeout=TIMEOUT_SECONDS
-        ) as response:
-            targets = json.load(response)
-    except (OSError, ValueError):
-        return None
-    return [
-        target
-        for target in targets
-        if target.get("type") in types and "webSocketDebuggerUrl" in target
-    ]
-
-
 def host_of(url):
     """The site of an https page, else None."""
     parsed = urllib.parse.urlparse(url)
@@ -619,29 +485,60 @@ def names_show(texts_by_site):
     return any(text in name for text in texts for name in names)
 
 
-def focused_page(login=None):
-    """The page with the keyboard, as {"url", "field", "covered"}, or None.
+def frames_of(tab):
+    """The DevTools of the page, and of each frame in it that another site
+    serves: those are targets of their own. Close all but the first."""
+    found, left = [tab], devtools.targets("iframe")
+    inside = frame_ids(tab)
+    is_new = True
+    while is_new:
+        is_new = False
+        for target in [each for each in left if each.get("parentId") in inside]:
+            left.remove(target)
+            with contextlib.suppress(OSError):
+                frame = devtools.Session(target["webSocketDebuggerUrl"])
+                found.append(frame)
+                inside |= {target["id"], *frame_ids(frame)}
+                is_new = True
+    return found
+
+
+def frame_ids(tab):
+    ids = set()
+
+    def walk(tree):
+        ids.add(tree["frame"]["id"])
+        for child in tree.get("childFrames", []):
+            walk(child)
+
+    walk(tab.call("Page.getFrameTree")["frameTree"])
+    return ids
+
+
+@contextlib.contextmanager
+def all_frames(tab):
+    frames = frames_of(tab)
+    try:
+        yield frames
+    finally:
+        for frame in frames[1:]:
+            frame.close()
+
+
+def focused_box(tab, login=None):
+    """The box with the keyboard, as {"url", "field", "covered"}, or None.
 
     With a login, {"site", "kind"}, the box is covered if that may go there.
     """
-    pages = open_pages()
-    if pages is None:
-        raise PageError("The browser is not open")
     script = FOCUSED % {"cover": COVER, "login": json.dumps(login)}
-    for page in pages:
-        try:
-            found = evaluate(page["webSocketDebuggerUrl"], script)
-        except (OSError, ValueError):
-            continue
-        if found:
-            return json.loads(found)
-    return None
+    return json.loads(tab.evaluate(script) or "null")
 
 
-def card_box(part, month, year):
+def card_box(tab, part, month, year):
     """Gets the box with the keyboard ready for a part of a card, or None.
 
-    Looks in every frame: shops leave the card to a payment company's.
+    Looks in every frame of the page: shops leave the card to a payment
+    company's.
     """
     script = CARD_BOX % {
         "cover": COVER,
@@ -650,99 +547,111 @@ def card_box(part, month, year):
         "year": json.dumps(year),
     }
     found = None
-    for target in open_pages(("page", "iframe")) or []:
-        try:
-            with session(target["webSocketDebuggerUrl"]) as frames:
-                for context in [None, *frames.inner_frames()]:
-                    answer = json.loads(frames.evaluate(script, context) or "null")
+    with all_frames(tab) as frames:
+        for frame in frames:
+            with contextlib.suppress(OSError, ValueError):
+                for context in [None, *frame.inner_frames()]:
+                    answer = json.loads(frame.evaluate(script, context) or "null")
                     if answer and answer["field"] in ("text", "list"):
                         return answer
                     found = found or answer
-        except (OSError, ValueError):
-            continue
     return found
 
 
-def fill_form(site, values):
-    """Fills the form on the page in front, or answers None if it is not there.
+def fill_form(tab, site, values):
+    """Fills the form on the page, or answers None if it is not of this site.
 
     The country goes first: many forms then ask for other things.
     """
-    first = {"country": values["country"], "countries": values["countries"]}
-    for page in open_pages() or []:
-        if host_of(page.get("url", "")) != site:
-            continue
-        with contextlib.suppress(OSError, ValueError):
-            with session(page["webSocketDebuggerUrl"]) as tab:
-                def fill(some):
-                    return json.loads(tab.evaluate(FILL % {
-                        "cover": COVER,
-                        "site": json.dumps(site),
-                        "values": json.dumps(some),
-                    }) or "null")
+    def fill(some):
+        return json.loads(tab.evaluate(FILL % {
+            "cover": COVER,
+            "site": json.dumps(site),
+            "values": json.dumps(some),
+        }) or "null")
 
-                if not fill(first):
-                    continue
-                time.sleep(FORM_SECONDS)
-                fill(values)
-                # Again: a form may have drawn itself anew meanwhile.
-                time.sleep(FORM_SECONDS)
-                return fill(values)
-    return None
+    if not fill({"country": values["country"], "countries": values["countries"]}):
+        return None
+    time.sleep(FORM_SECONDS)
+    fill(values)
+    # Again: a form may have drawn itself anew meanwhile.
+    time.sleep(FORM_SECONDS)
+    return fill(values)
 
 
-def page_says(site, text):
-    """Whether the page in front of this site has the text on it."""
+def says(tab, text):
+    """Whether the page has the text on it, also in a frame."""
     script = SAYS % {"text": json.dumps(text)}
-    for page in open_pages() or []:
-        if host_of(page.get("url", "")) != site or not may_be_in_front(page):
-            continue
-        with contextlib.suppress(OSError, ValueError):
-            with session(page["webSocketDebuggerUrl"]) as frames:
-                for context in [None, *frames.inner_frames()]:
-                    if frames.evaluate(script, context):
-                        return True
-    return False
+    return any(
+        tab.evaluate(script, context) for context in [None, *tab.inner_frames()]
+    )
+
+
+def hide_in(frame, url, texts_by_site):
+    """Hides them in one page or frame. Answers {"showing", "bar"}."""
+    site = host_of(url)
+    script = HIDE % {
+        "cover": COVER,
+        "site": json.dumps(site),
+        "texts": json.dumps(texts_by_site.get(site, [])),
+    }
+    answer = json.loads(frame.evaluate(script))
+    for context in frame.inner_frames():
+        with contextlib.suppress(OSError, ValueError, TypeError):
+            inner = json.loads(frame.evaluate(script, context))
+            answer["showing"] += inner["showing"]
+    return answer
+
+
+def cannot_hide(site):
+    return PageError(
+        f"There is no picture: {site} is not answering, so the login "
+        "entered there could not be hidden in it. Wait and look again, or "
+        "open the address again."
+    )
+
+
+def hide_on(tab, texts_by_site):
+    """Hides them on one page and in its frames. Answers how much showed."""
+    url = tab.url()
+    try:
+        showing = hide_in(tab, url, texts_by_site)["showing"]
+    except (OSError, ValueError, TypeError):
+        if texts_by_site.get(host_of(url)):
+            raise cannot_hide(host_of(url)) from None
+        return 0
+    with contextlib.suppress(OSError), all_frames(tab) as frames:
+        for frame in frames[1:]:
+            with contextlib.suppress(OSError, ValueError, TypeError):
+                inner_url = frame.evaluate("location.href")
+                showing += hide_in(frame, inner_url, texts_by_site)["showing"]
+    return showing
 
 
 def hide_logins(texts_by_site):
-    """Hides them on every page.
+    """Hides them on every page, for a picture of the whole desktop.
 
     Answers how much was still showing, and the parts of the screen, as
     [x, y, width, height], that need painting over.
     """
-    pages = open_pages(("page", "iframe"))
-    if not pages:
+    try:
+        pages = devtools.targets("page", "iframe")
+    except OSError:
         return 0, []
 
     def hide(page):
-        site = host_of(page.get("url", ""))
-        texts = texts_by_site.get(site, [])
-        script = HIDE % {
-            "cover": COVER,
-            "site": json.dumps(site),
-            "texts": json.dumps(texts),
-        }
+        url = page.get("url", "")
         try:
-            with session(page["webSocketDebuggerUrl"]) as frames:
-                answer = json.loads(frames.evaluate(script))
-                for context in frames.inner_frames():
-                    with contextlib.suppress(OSError, ValueError, TypeError):
-                        inner = json.loads(frames.evaluate(script, context))
-                        answer["showing"] += inner["showing"]
-                return answer
+            with devtools.session(page["webSocketDebuggerUrl"]) as frame:
+                return hide_in(frame, url, texts_by_site)
         except (OSError, ValueError, TypeError):
             if (
-                not texts
+                not texts_by_site.get(host_of(url))
                 or page["type"] == "iframe"
                 or not may_be_in_front(page)
             ):
                 return {"showing": 0, "bar": None}
-            raise PageError(
-                f"There is no picture: {site} is not answering, so the login "
-                "entered there could not be hidden in it. If a small dialog is "
-                "open, press Enter or Escape. Otherwise wait and look again."
-            ) from None
+            raise cannot_hide(host_of(url)) from None
 
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         answers = list(pool.map(hide, pages))

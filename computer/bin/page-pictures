@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, "/usr/local/lib/edamame")
-import pages  # noqa: E402
+import devtools  # noqa: E402
 
 # Shop pages are heavy, and the machine is small.
 AT_ONCE = 3
@@ -142,10 +142,10 @@ def picture_of(browser_socket, agent, page):
         if data:
             return data
     # The tab goes when this session does, so none is ever left behind.
-    with pages.session(browser_socket) as browser:
+    with devtools.session(browser_socket) as browser:
         target = browser.call("Target.createTarget", url=page["url"], hidden=True)
         socket = browser_socket.split("/devtools/")[0]
-        with pages.session(f"{socket}/devtools/page/{target['targetId']}") as tab:
+        with devtools.session(f"{socket}/devtools/page/{target['targetId']}") as tab:
             for address in pictures_on(tab):
                 data = fetch(address, agent, page["url"]) or loaded(tab, address)
                 if data:
@@ -162,7 +162,7 @@ def version_at(address):
 def browser_version():
     """The browser on the screen, or one for the moment when that is closed."""
     with contextlib.suppress(OSError, ValueError):
-        found = version_at(pages.DEVTOOLS)
+        found = version_at(devtools.ADDRESS)
         yield found
         return
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:

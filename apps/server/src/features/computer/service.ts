@@ -3,14 +3,14 @@ import { posix } from "node:path"
 import type { ComputerCommand, ComputerStatus } from "@edamame/shared/computer"
 
 import type { Config } from "../../env"
-import { AppError } from "../../lib/errors"
 import type { EventBus } from "../../lib/event-bus"
 import { newId } from "../../lib/ids"
 import { errorMessage, trimMiddle } from "../../lib/text"
 import type { ReportProblem } from "../diagnostics/problem"
 import type { PeaRow } from "../peas/table"
-import { COMPUTER_CONTAINER, createContainer } from "./container"
+import { createContainer } from "./container"
 import { execInComputer, type ExecResult, statusOf } from "./exec"
+import { createComputerFiles } from "./files"
 import { type DetailsEntry, fillDetailsForm } from "./fill-details"
 import { ComputerUnavailableError, createComputerLifecycle } from "./lifecycle"
 import {
@@ -24,22 +24,19 @@ import {
 } from "./login-field"
 import { getPagePictures, type PageWithPicture } from "./page-pictures"
 import type { ComputerCommandsRepository } from "./repository"
-import { findRuntime, runRuntime, type RuntimeName } from "./runtime"
+import { findRuntime, type RuntimeName } from "./runtime"
 import {
+  closeWindowOf,
   type HiddenTexts,
-  openScreenStream,
   runScreenAction,
   type ScreenAction,
+  type ScreenPlace,
+  type ScreenResult,
 } from "./screen"
-import { createScreenLease } from "./screen-lease"
+import { createScreenUsers } from "./screen-users"
+import { createScreenViews } from "./screen-views"
 
 const PREVIEW_CHARS = 4000
-const TRANSFER_TIMEOUT_MS = 120_000
-const UPLOADS_DIR = "/shared/uploads"
-const UNSAFE_PATH_PATTERN = /[^\p{L}\p{N}._-]+/gu
-const WRITE_SCRIPT = 'mkdir -p -- "$(dirname -- "$1")" && cat > "$1"'
-const READ_SCRIPT =
-  '[ -f "$1" ] || { echo "no such file: $1" >&2; exit 1; }; [ "$(stat -c %s -- "$1")" -le "$2" ] || { echo "that file is too big" >&2; exit 1; }; cat -- "$1"'
 
 export type ComputerUser = Pick<PeaRow, "id" | "name" | "hue" | "slug">
 
@@ -52,12 +49,6 @@ export interface ComputerDeps {
 
 export function computerHome(pea: Pick<PeaRow, "slug">) {
   return `/peas/${pea.slug}`
-}
-
-/** Where an upload shows up on the computer. */
-export function computerUploadPath(file: { id: string; name: string }) {
-  const name = file.name.replace(UNSAFE_PATH_PATTERN, "_")
-  return `${UPLOADS_DIR}/${file.id.slice(-8)}-${name}`
 }
 
 export function createComputerService({
@@ -75,12 +66,18 @@ export function createComputerService({
       ownScope: config.isSystemdService,
     })
   const lifecycle = createComputerLifecycle(runtime, container, bus, report)
-  const lease = createScreenLease((peaId) => {
-    lifecycle.setScreenUser(peaId)
+  const users = createScreenUsers((peaIds) => {
+    lifecycle.setScreenUsers(peaIds)
+  })
+  /** Where each pea worked last. The browser when it is not in here. */
+  const places = new Map<string, ScreenPlace>()
+  const views = createScreenViews({
+    runtime: () => (lifecycle.current().screen ? runtime : null),
+    users,
+    placeOf,
   })
   let takingScreenshot: Promise<Uint8Array> | null = null
-  /** Uploads waiting for the computer to be up, by path on the computer. */
-  const waitingUploads = new Map<string, string>()
+  const files = createComputerFiles(runtime)
 
   /** For people looking on: never starts the computer. */
   function runtimeWithScreen() {
@@ -90,56 +87,28 @@ export function createComputerService({
     return runtime
   }
 
-  async function transfer(args: string[], script: string, stdin?: Uint8Array) {
-    if (!runtime) {
-      throw new ComputerUnavailableError("There is no container runtime")
-    }
-    const result = await runRuntime(
-      runtime,
-      [
-        "exec",
-        "-i",
-        ...["--user", "pea"],
-        ...[COMPUTER_CONTAINER, "sh", "-c", script, "sh"],
-        ...args,
-      ],
-      { timeoutMs: TRANSFER_TIMEOUT_MS, ...(stdin ? { stdin } : {}) },
-    )
-    if (!result.ok) {
-      throw new AppError(
-        422,
-        "COMPUTER_FILE",
-        result.stderr || "Transfer failed",
-      )
-    }
-    return result.stdout
-  }
-
   async function ready() {
     await lifecycle.ready()
-    for (const [computerPath, hostPath] of waitingUploads) {
-      await transfer(
-        [computerPath],
-        WRITE_SCRIPT,
-        await Bun.file(hostPath).bytes(),
-      )
-      waitingUploads.delete(computerPath)
-    }
+    await files.sendWaiting()
   }
 
-  /** Runs something on the screen as the one pea that may use it now. */
+  function placeOf(peaId: string) {
+    return places.get(peaId) ?? "browser"
+  }
+
+  /** Runs something on the screen as a pea, in its turn where there is one. */
   async function onScreen<Result>(
     pea: ComputerUser,
     turnId: string,
+    place: ScreenPlace,
     run: (runtime: RuntimeName) => Promise<Result>,
   ) {
     await ready()
     if (!runtime) {
       throw new ComputerUnavailableError("There is no container runtime")
     }
-    return await lease.use({ peaId: pea.id, name: pea.name, turnId }, () =>
-      run(runtime),
-    )
+    const user = { peaId: pea.id, name: pea.name, turnId }
+    return await users.use(user, place, () => run(runtime))
   }
 
   function resolvePath(pea: ComputerUser, path: string) {
@@ -172,7 +141,7 @@ export function createComputerService({
     },
 
     queueUpload(computerPath: string, hostPath: string) {
-      waitingUploads.set(computerPath, hostPath)
+      files.queue(computerPath, hostPath)
     },
 
     listCommands(peaId: string | undefined, limit: number) {
@@ -235,18 +204,33 @@ export function createComputerService({
     },
 
     /**
-     * Does one thing on the screen as a pea. Returns a PNG of the result, for
-     * the model: without what logins put on the screen.
+     * Does one thing on the screen as a pea. What it returns is for the model:
+     * without what logins put on the screen.
      */
     async screenAction(
       pea: ComputerUser,
       turnId: string,
       action: ScreenAction,
       hide: HiddenTexts,
-    ): Promise<Uint8Array> {
-      return await onScreen(pea, turnId, (available) =>
-        runScreenAction(available, action, hide),
+    ): Promise<ScreenResult> {
+      const before = placeOf(pea.id)
+      let place = before
+      if (action.do === "open") {
+        place = action.app === "browser" ? "browser" : "desktop"
+      }
+      const result = await onScreen(pea, turnId, place, (available) =>
+        runScreenAction(
+          available,
+          { id: pea.id, place, active: users.current() },
+          action,
+          hide,
+        ),
       )
+      places.set(pea.id, place)
+      if (place !== before) {
+        views.moved(pea.id)
+      }
+      return result
     },
 
     /**
@@ -263,7 +247,9 @@ export function createComputerService({
 
     /** Which site is in front, and what kind of box has the keyboard. */
     async focusedPage(pea: ComputerUser, turnId: string): Promise<FocusedPage> {
-      return await onScreen(pea, turnId, readFocusedPage)
+      return await onScreen(pea, turnId, "browser", (available) =>
+        readFocusedPage(available, pea.id),
+      )
     },
 
     /** Types part of a login. Deliberately leaves no record of any kind. */
@@ -272,8 +258,8 @@ export function createComputerService({
       turnId: string,
       entry: LoginEntry,
     ): Promise<void> {
-      await onScreen(pea, turnId, (available) =>
-        typeLoginField(available, entry),
+      await onScreen(pea, turnId, "browser", (available) =>
+        typeLoginField(available, pea.id, entry),
       )
     },
 
@@ -283,15 +269,15 @@ export function createComputerService({
       turnId: string,
       entry: CardEntry,
     ): Promise<void> {
-      await onScreen(pea, turnId, (available) =>
-        typeCardField(available, entry),
+      await onScreen(pea, turnId, "browser", (available) =>
+        typeCardField(available, pea.id, entry),
       )
     },
 
     /** Fills in a form. Deliberately leaves no record of any kind. */
     async fillDetails(pea: ComputerUser, turnId: string, entry: DetailsEntry) {
-      return await onScreen(pea, turnId, (available) =>
-        fillDetailsForm(available, entry),
+      return await onScreen(pea, turnId, "browser", (available) =>
+        fillDetailsForm(available, pea.id, entry),
       )
     },
 
@@ -301,34 +287,46 @@ export function createComputerService({
       site: string,
       text: string,
     ): Promise<boolean> {
-      return await onScreen(pea, turnId, (available) =>
-        readPageSays(available, site, text),
+      return await onScreen(pea, turnId, "browser", (available) =>
+        readPageSays(available, pea.id, site, text),
       )
     },
 
-    /** The pea asked the user for a step on the screen: it stays theirs. */
+    /** The pea asked the user for a step on the screen: it stays as it is. */
     keepScreenForHelp(pea: ComputerUser, turnId: string) {
-      lease.keepForHelp({ peaId: pea.id, name: pea.name, turnId })
+      const user = { peaId: pea.id, name: pea.name, turnId }
+      users.keepForHelp(user, placeOf(pea.id))
     },
 
     /** Call when a pea is composted, even one waiting for help. */
     forgetPea(peaId: string) {
-      lease.drop(peaId)
+      users.drop(peaId)
+      places.delete(peaId)
+      if (runtime && lifecycle.current().screen) {
+        closeWindowOf(runtime, peaId).catch((error: unknown) => {
+          console.error("Could not close a window:", errorMessage(error))
+        })
+      }
     },
 
-    /** Call when a turn ends: the next pea may have the screen. */
+    /** Call when a turn ends. */
     releaseScreen(peaId: string, turnId: string) {
-      lease.release({ peaId, turnId })
+      users.release({ peaId, turnId })
     },
 
     /** The desktop as it is now, for the user only. Everyone asking at once gets the same one. */
     async screenshot(): Promise<Uint8Array> {
       const available = runtimeWithScreen()
-      takingScreenshot ??= runScreenAction(available, { do: "look" }).finally(
-        () => {
+      takingScreenshot ??= runScreenAction(available, null, { do: "look" })
+        .then(({ picture }) => {
+          if (!picture) {
+            throw new ComputerUnavailableError("The screen is not up")
+          }
+          return picture
+        })
+        .finally(() => {
           takingScreenshot = null
-        },
-      )
+        })
       return await takingScreenshot
     },
 
@@ -337,22 +335,26 @@ export function createComputerService({
       runtimeWithScreen()
     },
 
-    /** The live view: a VNC byte stream, for as long as it is kept open. */
+    /**
+     * The live view: a VNC byte stream, for as long as it is kept open. With a
+     * pea, that one's window comes to the front and stays there.
+     */
     openScreen(
+      peaId: string | null,
       onData: (chunk: Uint8Array) => Promise<void>,
       onEnd: () => void,
     ) {
-      return openScreenStream(runtimeWithScreen(), onData, onEnd)
+      return views.open(runtimeWithScreen(), peaId, onData, onEnd)
     },
 
     async writeFile(path: string, data: Uint8Array) {
       await ready()
-      await transfer([path], WRITE_SCRIPT, data)
+      await files.write(path, data)
     },
 
     async readFile(path: string, maxBytes: number) {
       await ready()
-      return await transfer([path, String(maxBytes)], READ_SCRIPT)
+      return await files.read(path, maxBytes)
     },
   }
 }

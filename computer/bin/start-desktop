@@ -6,7 +6,8 @@ set -u
 source /usr/local/bin/desktop-env
 
 # Left behind when the container was stopped with the browser open.
-rm -f "$HOME"/.config/chromium/Singleton* /tmp/.X1-lock /tmp/.X11-unix/X1 "$DESKTOP_BUS"
+rm -f "$HOME"/.config/chromium/Singleton* /tmp/.X1-lock /tmp/.X11-unix/X1 "$DESKTOP_BUS" \
+  /tmp/.browser-hands /tmp/.desktop-peas.json
 
 keep() {
   while true; do
@@ -35,6 +36,7 @@ keep_on_display xfsettingsd --replace --no-daemon &
 keep_on_display xfwm4 --replace &
 keep_on_display xfdesktop &
 keep_on_display xfce4-panel &
+keep_on_display browser-hands &
 
 trap 'kill $(jobs -p); exit 0' TERM INT
 wait

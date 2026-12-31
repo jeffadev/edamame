@@ -1,7 +1,7 @@
 import type { ThreadItem } from "@edamame/shared/thread"
 
 import type { AttachmentsService } from "../attachments/service"
-import { computerUploadPath } from "../computer/service"
+import { computerUploadPath } from "../computer/files"
 import type { MemoryRepository } from "../memory/repository"
 import type { PeasRepository } from "../peas/repository"
 import type { PeaRow } from "../peas/table"

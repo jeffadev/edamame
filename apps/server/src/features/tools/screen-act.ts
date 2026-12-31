@@ -24,8 +24,13 @@ export function createScreenAct(ctx: ToolContext, deps: ToolDeps) {
   ) {
     signal.throwIfAborted()
     const hide = merged(await logins.textsToHide(), await details.textsToHide())
-    const png = await computer.screenAction(pea, turnId, action, hide)
+    const result = await computer.screenAction(pea, turnId, action, hide)
     signal.throwIfAborted()
+    const text = [note, result.note].filter(Boolean).join("\n")
+    const png = result.picture
+    if (!png) {
+      return text
+    }
     const file = await attachments.save(png, "screen.png", "image/png")
     if (callId !== undefined) {
       activityImages.set(callId, file.url)
@@ -39,7 +44,7 @@ export function createScreenAct(ctx: ToolContext, deps: ToolDeps) {
         data: png.toBase64(),
         mimeType: "image/png",
       },
-      { type: "text" as const, text: note },
+      { type: "text" as const, text },
     ]
   }
 }

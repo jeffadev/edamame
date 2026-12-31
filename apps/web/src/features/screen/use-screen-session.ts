@@ -15,6 +15,7 @@ export function useScreenSession(isRunning: boolean) {
   const sessionRef = useRef<ScreenSession | null>(null)
   const [connection, setConnection] = useState<Connection>("connecting")
   const isControlling = useScreenView((state) => state.isControlling)
+  const peaId = useScreenView((state) => state.peaId)
 
   useEffect(() => {
     const target = targetRef.current
@@ -38,7 +39,7 @@ export function useScreenSession(isRunning: boolean) {
         if (isOver) {
           return
         }
-        sessionRef.current = open(element, {
+        sessionRef.current = open(element, peaId, {
           onConnect: () => {
             retryMs = FIRST_RETRY_MS
             setConnection("connected")
@@ -61,7 +62,7 @@ export function useScreenSession(isRunning: boolean) {
       sessionRef.current = null
       setConnection("connecting")
     }
-  }, [isRunning])
+  }, [isRunning, peaId])
 
   useEffect(() => {
     if (connection === "connected") {

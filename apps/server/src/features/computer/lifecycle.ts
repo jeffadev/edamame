@@ -35,6 +35,7 @@ function initialStatus(runtime: RuntimeName | null): ComputerStatus {
     cpuPercent: null,
     screen: null,
     screenUserPeaId: null,
+    screenUserPeaIds: [],
   }
 }
 
@@ -198,8 +199,11 @@ export function createComputerLifecycle(
   return {
     ensure,
 
-    setScreenUser(screenUserPeaId: string | null) {
-      set({ screenUserPeaId })
+    setScreenUsers(screenUserPeaIds: string[]) {
+      set({
+        screenUserPeaIds,
+        screenUserPeaId: screenUserPeaIds.at(-1) ?? null,
+      })
     },
 
     /** Like `ensure`, but gives up waiting (not trying) after a while. */

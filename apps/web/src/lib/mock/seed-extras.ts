@@ -17,6 +17,7 @@ export function seedComputer(now: number): ComputerStatus {
     memoryLimitBytes: 1024 * MEGABYTE,
     cpuPercent: 9,
     screen: { width: 1280, height: 800 },
+    screenUserPeaIds: [],
     screenUserPeaId: null,
   }
 }

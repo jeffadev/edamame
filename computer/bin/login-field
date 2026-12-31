@@ -1,5 +1,27 @@
-#!/bin/bash
-# login-field: reads one JSON request from stdin and types a saved login value
-# into the box that has the keyboard, if it belongs there. See the action.
-source /usr/local/bin/desktop-env
-exec /usr/bin/python3 -I /usr/local/bin/login-field-action
+#!/usr/bin/python3 -I
+"""login-field: types a saved login, card or address value into the box that has
+the keyboard on a pea's page, if it belongs there. See `fields.py`.
+
+Reads one JSON object from stdin, "pea" among it, and answers with one on stdout.
+
+  {"do": "where"}
+      -> {"ok": true, "site": "github.com", "field": "password"}
+  {"do": "type", "site": "github.com", "kind": "password", "text": "..."}
+      -> {"ok": true}
+  {"do": "card", "site": "shop.com", "part": "number", "text": "..."}
+  {"do": "card", "site": "shop.com", "part": "expiry", "month": 4, "year": 2029}
+      -> {"ok": true}
+  {"do": "fill", "site": "shop.com", "values": {"firstName": "...", ...}}
+      -> {"ok": true, "filled": ["first name"], "left": ["Delivery date"]}
+  {"do": "says", "site": "shop.com", "text": "23.90"}
+      -> {"ok": true, "says": true}
+
+On refusal: {"ok": false, "reason": "..."}.
+"""
+import json
+import sys
+
+sys.path.insert(0, "/usr/local/lib/edamame")
+import hands  # noqa: E402
+
+json.dump(hands.ask({**json.load(sys.stdin), "to": "field"}), sys.stdout)

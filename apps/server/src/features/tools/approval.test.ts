@@ -32,7 +32,7 @@ async function setup() {
   const page = { site: SHOP, says: true }
   const typed: CardEntry[] = []
   const { computer } = t.services
-  computer.screenAction = () => Promise.resolve(PNG)
+  computer.screenAction = () => Promise.resolve({ picture: PNG, note: "" })
   computer.focusedPage = () =>
     Promise.resolve({ site: page.site, field: "frame" })
   computer.pageSays = () => Promise.resolve(page.says)

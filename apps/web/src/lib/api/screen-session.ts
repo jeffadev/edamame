@@ -15,5 +15,7 @@ export interface ScreenHandlers {
 
 export type OpenScreen = (
   target: HTMLElement,
+  /** Whose window to put in front, if anyone's. */
+  peaId: string | null,
   handlers: ScreenHandlers,
 ) => ScreenSession

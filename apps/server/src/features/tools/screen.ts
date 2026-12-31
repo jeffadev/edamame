@@ -22,7 +22,7 @@ const y = z
   .min(0)
   .max(SCREEN.height - 1)
 
-/** Seeing and using the desktop. Every action answers with a screenshot. */
+/** Seeing and using the browser and the desktop. Every action answers with a screenshot. */
 export function createScreenTools(ctx: ToolContext, deps: ToolDeps) {
   const { pea } = ctx
   const { computer } = deps
@@ -41,7 +41,7 @@ export function createScreenTools(ctx: ToolContext, deps: ToolDeps) {
   return [
     defineTool(
       "screen_look",
-      `See the screen (${String(SCREEN.width)}x${String(SCREEN.height)}). The other screen_ tools show you the result themselves, so you only need this to start, or to wait for something. With send, the user gets the picture too.`,
+      `See what you have open: your page in the browser, or the desktop (${String(SCREEN.width)}x${String(SCREEN.height)}) when you last opened an app there. The other screen_ tools show you the result themselves, so you only need this to start, or to wait for something. With send, the user gets the picture too.`,
       { send: z.boolean().optional() },
       ({ send = false }, id) =>
         act(
@@ -53,7 +53,7 @@ export function createScreenTools(ctx: ToolContext, deps: ToolDeps) {
     ),
     defineTool(
       "screen_open",
-      "Open something on the screen: the browser at a URL, a terminal, the file manager or the text editor. Returns a screenshot.",
+      "Open something: the browser at a URL, a terminal, the file manager or the text editor. In the browser you have a window of your own, with the sign-ins all peas share; the screenshot is of the page alone. The other screen_ tools then work on what you opened last.",
       {
         app: z.enum(APPS),
         target: z
@@ -79,7 +79,7 @@ export function createScreenTools(ctx: ToolContext, deps: ToolDeps) {
     ),
     defineTool(
       "screen_click",
-      "Click at a pixel of the last screenshot. Returns a new one.",
+      "Click at a pixel of the last screenshot. Returns a new one. In an open dropdown list the mouse does not work: type the start of the option or press Down, then Enter.",
       {
         x,
         y,
@@ -97,7 +97,7 @@ export function createScreenTools(ctx: ToolContext, deps: ToolDeps) {
     ),
     defineTool(
       "screen_key",
-      "Press a key or a combination, like Enter, Tab, ctrl+a or alt+Left. Several in a row are separated by spaces. Returns a screenshot.",
+      "Press a key or a combination, like Enter, Tab, ctrl+a or alt+Left. In the browser ctrl+w closes a tab, ctrl+1 goes to the first, F5 loads the page again. Several in a row are separated by spaces. Returns a screenshot.",
       { keys: z.string().min(1).max(200) },
       ({ keys }, id) =>
         act({ do: "key", keys }, id, "Pressed. The screen now:"),

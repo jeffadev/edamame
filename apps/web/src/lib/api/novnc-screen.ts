@@ -3,17 +3,21 @@ import RFB from "@novnc/novnc"
 
 import type { ScreenHandlers, ScreenSession } from "./screen-session"
 
-function screenUrl() {
+function screenUrl(peaId: string | null) {
   const url = new URL(API.computerScreen, window.location.href)
+  if (peaId !== null) {
+    url.searchParams.set("pea", peaId)
+  }
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
   return url.href
 }
 
 export function openNovncScreen(
   target: HTMLElement,
+  peaId: string | null,
   { onConnect, onLost }: ScreenHandlers,
 ): ScreenSession {
-  const rfb = new RFB(target, screenUrl())
+  const rfb = new RFB(target, screenUrl(peaId))
   let isClosed = false
   // On a touchscreen the canvas would steal focus and close the keyboard.
   const hasMouse = window.matchMedia("(pointer: fine)").matches

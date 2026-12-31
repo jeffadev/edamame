@@ -20,7 +20,7 @@ export function HelpCard({ message, isAnswered }: HelpCardProps) {
   const isNew = useJustDone(isDone)
 
   function openScreen() {
-    helpOnScreen(() => {
+    helpOnScreen(message.peaId, () => {
       void runAction(() => finishHelp(message.peaId, message.id))
     })
   }

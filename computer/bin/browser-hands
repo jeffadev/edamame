@@ -1,0 +1,46 @@
+#!/usr/bin/python3 -I
+"""browser-hands: does what the peas want in the browser, each in its own window.
+
+Keeps running, and listens on a socket inside this machine. `screen` and
+`login-field` pass requests on to it: one JSON object, answered with one. A
+request can hold a password, so nothing of it is ever printed or logged.
+"""
+import json
+import os
+import socketserver
+import sys
+
+sys.path.insert(0, "/usr/local/lib/edamame")
+from browser import Browser  # noqa: E402
+from pages import PageError  # noqa: E402
+from tab import DialogOpen, TabError  # noqa: E402
+
+SOCKET = "/tmp/.browser-hands"
+
+
+class Request(socketserver.StreamRequestHandler):
+    def handle(self):
+        try:
+            answer = {"ok": True, **browser.handle(json.load(self.rfile))}
+        except (TabError, PageError) as error:
+            answer = {"ok": False, "reason": str(error)}
+        except DialogOpen:
+            answer = {"ok": False, "reason": "A small dialog opened: look at the screen"}
+        except TimeoutError:
+            answer = {"ok": False, "reason": "The page is not answering. Wait and look again, or open the address again."}
+        except Exception as error:  # noqa: BLE001
+            # The kind only: the rest could quote what was typed.
+            print(f"browser-hands: {type(error).__name__}", file=sys.stderr)
+            answer = {"ok": False, "reason": "That did not work. Look at the screen before you try again."}
+        self.wfile.write(json.dumps(answer).encode())
+
+
+class Server(socketserver.ThreadingUnixStreamServer):
+    daemon_threads = True
+    request_queue_size = 32
+
+
+browser = Browser()
+if os.path.exists(SOCKET):
+    os.unlink(SOCKET)
+Server(SOCKET, Request).serve_forever()

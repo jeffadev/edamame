@@ -28,7 +28,7 @@ async function setup() {
   const { computer } = t.services
   computer.screenAction = (_pea, _turnId, _action, hide) => {
     hidden.push(hide)
-    return Promise.resolve(PNG)
+    return Promise.resolve({ picture: PNG, note: "" })
   }
   computer.focusedPage = () => Promise.resolve({ site: SHOP, field: "text" })
   computer.fillDetails = (_pea, _turnId, entry) => {

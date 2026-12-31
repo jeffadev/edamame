@@ -2,6 +2,8 @@ import { create } from "zustand"
 
 interface ScreenView {
   isOpen: boolean
+  /** Whose window it shows. Null for whatever is in front. */
+  peaId: string | null
   /** The user has the mouse and keyboard, not just the picture. */
   isControlling: boolean
   /** Runs once, and only when the user presses "Hand back". */
@@ -10,6 +12,7 @@ interface ScreenView {
 
 const CLOSED: ScreenView = {
   isOpen: false,
+  peaId: null,
   isControlling: false,
   onHandBack: null,
 }
@@ -17,13 +20,14 @@ const CLOSED: ScreenView = {
 /** The one live view of the screen, whoever opened it. */
 export const useScreenView = create<ScreenView>()(() => CLOSED)
 
-export function watchScreen() {
-  useScreenView.setState({ ...CLOSED, isOpen: true })
+export function watchScreen(peaId: string | null = null) {
+  useScreenView.setState({ ...CLOSED, isOpen: true, peaId })
 }
 
 /** For a pea that's stuck: opens with the mouse and keyboard already given. */
-export function helpOnScreen(onHandBack: () => void) {
-  useScreenView.setState({ isOpen: true, isControlling: true, onHandBack })
+export function helpOnScreen(peaId: string, onHandBack: () => void) {
+  const isControlling = true
+  useScreenView.setState({ isOpen: true, peaId, isControlling, onHandBack })
 }
 
 export function takeOver() {
@@ -41,5 +45,10 @@ export function handBack() {
  * back either: a pea that asked for help is still waiting for it.
  */
 export function closeScreen() {
-  useScreenView.setState(CLOSED)
+  // Whose it was stays, or it would turn to another window on its way out.
+  useScreenView.setState({
+    isOpen: false,
+    isControlling: false,
+    onHandBack: null,
+  })
 }

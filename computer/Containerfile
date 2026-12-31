@@ -17,7 +17,7 @@ RUN apt-get update \
     tigervnc-standalone-server dbus dbus-user-session x11-xserver-utils \
     xfwm4 xfce4-panel xfce4-settings xfdesktop4 thunar xfce4-terminal \
     mousepad arc-theme elementary-xfce-icon-theme dmz-cursor-theme \
-    xdotool maim xclip desktop-file-utils \
+    xdotool wmctrl maim xclip desktop-file-utils \
   && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --shell /bin/bash pea \

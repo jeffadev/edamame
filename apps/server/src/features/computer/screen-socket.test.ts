@@ -14,9 +14,14 @@ afterEach(async () => {
 async function setup(env: Record<string, string> = {}) {
   const { app, services } = await createTestApp(env)
   const { computer } = services
-  const screen = { closed: 0, flood: null as (() => Promise<number>) | null }
+  const screen = {
+    closed: 0,
+    peaId: null as string | null,
+    flood: null as (() => Promise<number>) | null,
+  }
   computer.requireScreen = () => undefined
-  const openScreen: ComputerService["openScreen"] = (onData) => {
+  const openScreen: ComputerService["openScreen"] = (peaId, onData) => {
+    screen.peaId = peaId
     void onData(new TextEncoder().encode("RFB 003.008\n"))
     screen.flood = async () => {
       let sent = 0
@@ -68,8 +73,9 @@ function connect(url: string, headers: Record<string, string> = {}) {
 describe("live screen", () => {
   it("passes bytes both ways and closes the stream with the socket", async () => {
     const { screen, url } = await setup()
-    const { socket, frames, opened } = connect(url)
+    const { socket, frames, opened } = connect(`${url}?pea=mabel`)
     expect(await opened).toBe(true)
+    expect(screen.peaId).toBe("mabel")
     expect(socket.protocol).toBe("binary")
     socket.send(new TextEncoder().encode("hi"))
     await Bun.sleep(50)

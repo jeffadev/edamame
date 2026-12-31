@@ -14,6 +14,9 @@ const commandsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(100),
 })
 
+/** Whose window to put in front. */
+const screenQuery = z.object({ pea: z.string().max(100).optional() })
+
 export function createComputerRoutes({ computer }: AppDeps) {
   return new Hono<AppEnv>()
     .get(API.computer, (c) => c.json(computer.status()))
@@ -29,14 +32,18 @@ export function createComputerRoutes({ computer }: AppDeps) {
         "cache-control": "no-store",
       })
     })
-    .get(API.computerScreen, (c) => {
+    .get(API.computerScreen, validate("query", screenQuery), (c) => {
       if (!isOwnPage(c)) {
         throw new AppError(403, "FORBIDDEN", "Not from this page")
       }
       computer.requireScreen()
       const offered = c.req.header("sec-websocket-protocol")?.split(/,\s*/)
       const upgraded = c.env?.upgrade?.(c.req.raw, {
-        data: { stream: null, resume: null },
+        data: {
+          stream: null,
+          resume: null,
+          peaId: c.req.valid("query").pea ?? null,
+        },
         headers: offered?.includes(SUBPROTOCOL)
           ? { "sec-websocket-protocol": SUBPROTOCOL }
           : {},

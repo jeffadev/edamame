@@ -25,7 +25,7 @@ When it goes wrong:
 - The site says it is wrong: look whether each part went into the right box, and try once more at most, because sites lock accounts. Then ask_for_login with replace, saying that the site did not take it.
 - A grey bar on a page or over the address covers their name or email. It is there on purpose: do not try to read what is under it.
 - There is no picture because the page could not be checked: press Escape or wait, then look again.
-- The login belongs to another address: read the address bar. If the site itself sent you to its sign-in address, ask for a login there. If you cannot tell why you are there, leave, and tell them.
+- The login belongs to another address: read the one under the picture. If the site itself sent you to its sign-in address, ask for a login there. If you cannot tell why you are there, leave, and tell them.
 - A code, a captcha, a passkey, an approval on their phone, or a form in an embedded frame: get to that step and call ask_for_help.
 - They chose not to fill it in: do not ask again. Do what you can without it and say what has to wait.
 - In a routine: ask once. If your last request is still open, do not post another; stay silent or do the part that needs no login.

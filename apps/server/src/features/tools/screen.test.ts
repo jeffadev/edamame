@@ -13,7 +13,8 @@ import { callTool, PNG } from "../../test/call-tool"
 async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "edamame-test-"))
   const t = await createTestApp({ EDAMAME_DATA_DIR: dir })
-  t.services.computer.screenAction = () => Promise.resolve(PNG)
+  t.services.computer.screenAction = () =>
+    Promise.resolve({ picture: PNG, note: "" })
   return { ...t, pea: await t.sprout() }
 }
 
@@ -35,6 +36,22 @@ describe("screen tools", () => {
     const image = await t.call("GET", imageUrl ?? "")
     expect(image.headers.get("content-type")).toBe("image/png")
     expect(await image.bytes()).toEqual(new Uint8Array(PNG))
+  })
+})
+
+describe("a dialog on the page", () => {
+  it("is told in words, with no picture", async () => {
+    const t = await setup()
+    t.services.computer.screenAction = () =>
+      Promise.resolve({ picture: null, note: "A small dialog is open" })
+    t.fake.script = (request) => callTool(request, "screen_look", {})
+    await t.send(t.pea.id, "what is on the screen?")
+    await t.idle(t.pea.id)
+    const last = (await t.items(t.pea.id)).at(-1)
+    expect(last?.type === "activity" && last.activity).toMatchObject({
+      status: "ok",
+      imageUrl: null,
+    })
   })
 })
 

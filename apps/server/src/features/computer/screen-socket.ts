@@ -12,6 +12,8 @@ const MAX_MESSAGE_BYTES = 1024 * 1024
 
 export interface ScreenSocketData {
   stream: ScreenStream | null
+  /** Whose window they want to see. */
+  peaId: string | null
   /** Set while the viewer is behind: continues the stream. */
   resume: (() => void) | null
 }
@@ -36,6 +38,7 @@ export function createScreenSocket(
       }
       try {
         data.stream = computer.openScreen(
+          data.peaId,
           async (chunk) => {
             // -1: queued, but the viewer is not keeping up.
             if (socket.sendBinary(chunk) === -1) {

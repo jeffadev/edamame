@@ -1,4 +1,6 @@
-"""One action on the desktop, then a screenshot. See `screen`."""
+"""One action for a pea, then a picture. See `screen`."""
+import base64
+import contextlib
 import json
 import os
 import struct
@@ -8,8 +10,12 @@ import time
 import zlib
 
 sys.path.insert(0, "/usr/local/lib/edamame")
+import hands  # noqa: E402
 import pages  # noqa: E402
+import windows as desk  # noqa: E402
 
+# The window each pea used last, to give it back the keyboard.
+WINDOWS_FILE = "/tmp/.desktop-peas.json"
 WIDTH, HEIGHT = map(int, os.environ["SCREEN_SIZE"].split("x"))
 FRAME_SECONDS = 0.2
 # Fewer changed rows than this is a caret or a spinner, not a page loading.
@@ -38,7 +44,6 @@ KEY_NAMES = {
     "/": "slash", ".": "period", ",": "comma",
 }
 APPS = {
-    "browser": (["chromium"], "chromium"),
     "terminal": (["xfce4-terminal"], "xfce4-terminal"),
     "files": (["thunar"], "thunar"),
     "editor": (["mousepad"], "mousepad"),
@@ -170,37 +175,15 @@ def launch(command, cwd):
 def wait_for_window(is_there):
     deadline = time.monotonic() + WINDOW_SECONDS
     while time.monotonic() < deadline:
-        if is_there():
-            return True
+        found = is_there()
+        if found:
+            return found
         time.sleep(0.2)
-    return False
-
-
-def browse(url, new_tab, cwd):
-    open_windows = windows("chromium")
-    if not open_windows:
-        launch(["chromium", url or "about:blank"], cwd)
-        if not wait_for_window(lambda: windows("chromium")):
-            fail("The browser did not open")
-        time.sleep(1.5)
-        return
-    xdotool("windowactivate", "--sync", open_windows[-1])
-    if new_tab:
-        xdotool("key", "ctrl+t")
-        time.sleep(0.4)
-    if url:
-        xdotool("key", "ctrl+l")
-        xdotool("type", "--delay", "4", url)
-        # Drops whatever the address bar suggested beyond what was typed.
-        xdotool("key", "Delete", "Return")
-        time.sleep(0.6)
+    return None
 
 
 def open_app(action):
     app, target, cwd = action["app"], action.get("target"), action["cwd"]
-    if app == "browser":
-        browse(target, action.get("new_tab", False), cwd)
-        return
     if app in APPS:
         command, window_class = APPS[app]
         before = set(windows(window_class))
@@ -213,6 +196,8 @@ def open_app(action):
         opened = wait_for_window(lambda: set(windows(".")) - before)
     if not opened:
         fail(f"{app} did not open a window")
+    # New windows do not take the keyboard by themselves.
+    desk.activate(int(sorted(opened, key=int)[-1]))
     time.sleep(0.5)
 
 
@@ -274,16 +259,57 @@ ACTIONS = {
 }
 
 
-def main():
-    action = json.load(sys.stdin)
-    ACTIONS[action["do"]](action)
-    if action["do"] != "look":
-        settle(OPEN_SETTLE_SECONDS if action["do"] == "open" else SETTLE_SECONDS)
+def last_windows():
+    try:
+        with open(WINDOWS_FILE) as file:
+            return json.load(file)
+    except (OSError, ValueError):
+        return {}
+
+
+def bring_back(pea):
+    """Others may have used the desktop since this pea did."""
+    window = last_windows().get(pea)
+    if window and window in windows("."):
+        desk.activate(int(window))
+
+
+def keep_window(pea):
+    active = xdotool("getactivewindow", check=False)
+    # Meanwhile a browser window can have taken the keyboard.
+    if active and int(active[-1]) not in desk.listed("chromium"):
+        used = {**last_windows(), pea: active[-1]}
+        with open(WINDOWS_FILE, "w") as file:
+            json.dump(used, file)
+
+
+def on_desktop(action):
+    do, pea = action["do"], action.get("pea")
+    with desk.keyboard() if pea else contextlib.nullcontext():
+        if pea and do != "open":
+            bring_back(pea)
+        if do == "show":
+            return {}
+        ACTIONS[do](action)
+    if do != "look":
+        settle(OPEN_SETTLE_SECONDS if do == "open" else SETTLE_SECONDS)
+    if pea:
+        keep_window(pea)
     # Without "hide" it is for the user, who may see everything.
     hide = action.get("hide")
-    sys.stdout.buffer.write(
-        capture("png") if hide is None else private_picture(hide)
-    )
+    picture = capture("png") if hide is None else private_picture(hide)
+    return {"picture": base64.b64encode(picture).decode(), "note": ""}
+
+
+def main():
+    action = json.load(sys.stdin)
+    if action.get("on") == "browser":
+        answer = hands.ask(action)
+        if not answer.get("ok"):
+            fail(answer.get("reason", "That did not work"))
+    else:
+        answer = on_desktop(action)
+    json.dump(answer, sys.stdout)
 
 
 main()

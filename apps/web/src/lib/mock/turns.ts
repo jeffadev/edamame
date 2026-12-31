@@ -53,9 +53,7 @@ export class MockTurns {
       }
     }
     this.running.delete(peaId)
-    if (this.world.computer.screenUserPeaId === peaId) {
-      this.world.setComputer({ screenUserPeaId: null })
-    }
+    this.setOnScreen(peaId, false)
     if (!this.world.peas.has(peaId)) {
       return
     }
@@ -104,7 +102,7 @@ export class MockTurns {
       statusDetail: step.detail,
     })
     if (step.imageUrl !== undefined) {
-      this.world.setComputer({ screenUserPeaId: peaId })
+      this.setOnScreen(peaId, true)
       this.world.picture = step.imageUrl
     }
     const item = activityItem(peaId, {
@@ -138,6 +136,17 @@ export class MockTurns {
       finish("error", "Stopped.")
       throw error
     }
+  }
+
+  private setOnScreen(peaId: string, isOn: boolean) {
+    const others = this.world.computer.screenUserPeaIds.filter(
+      (each) => each !== peaId,
+    )
+    const screenUserPeaIds = isOn ? [...others, peaId] : others
+    this.world.setComputer({
+      screenUserPeaIds,
+      screenUserPeaId: screenUserPeaIds.at(-1) ?? null,
+    })
   }
 
   private react(

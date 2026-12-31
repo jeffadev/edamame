@@ -211,6 +211,7 @@ describe("the computer", () => {
       memoryLimitBytes: null,
       cpuPercent: null,
       screen: null,
+      screenUserPeaIds: [],
       screenUserPeaId: null,
     }
     const state = play(OPEN, { type: "computer.status", computer })

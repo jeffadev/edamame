@@ -43,14 +43,15 @@ function valuesOf(details: DetailsInput) {
   }
 }
 
-/** Fills the form on the page in front, if that is of this site. */
+/** Fills the form on the pea's page, if that is of this site. */
 export async function fillDetailsForm(
   runtime: RuntimeName,
+  peaId: string,
   { site, details }: DetailsEntry,
 ) {
   const request = { do: "fill", site, values: valuesOf(details) }
   const { filled, left } = readLoginFieldAnswer(
-    await runLoginField(runtime, request, TIMEOUT_MS),
+    await runLoginField(runtime, peaId, request, TIMEOUT_MS),
     filledSchema,
   )
   return { filled, left }

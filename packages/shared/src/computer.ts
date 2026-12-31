@@ -27,7 +27,9 @@ export const computerStatusSchema = z.object({
   cpuPercent: z.number().nullable(),
   /** Desktop size in pixels. Null until the desktop is up. */
   screen: z.object({ width: z.number(), height: z.number() }).nullable(),
-  /** The pea using the screen right now (one at a time), if any. */
+  /** The peas using the screen right now, the latest to start last. */
+  screenUserPeaIds: z.array(z.string()),
+  /** The last of those. For web builds from before there could be several. */
   screenUserPeaId: z.string().nullable(),
 })
 export type ComputerStatus = z.infer<typeof computerStatusSchema>
