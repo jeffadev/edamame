@@ -1,6 +1,7 @@
-import { cn } from "cn"
 import { Keyboard } from "lucide-react"
 import { useRef, useState } from "react"
+
+import { IconButton } from "@/components/icon-button"
 
 import { keyChanges } from "./key-changes"
 
@@ -64,9 +65,8 @@ export function PhoneKeyboard({ onKey }: PhoneKeyboardProps) {
         }}
         className="pointer-events-none absolute bottom-0 left-0 size-px resize-none text-[16px] opacity-0"
       />
-      <button
-        type="button"
-        aria-label="Keyboard"
+      <IconButton
+        label="Keyboard"
         aria-pressed={isUp}
         // Tapping must not close the keyboard before the click can.
         onPointerDown={(event) => {
@@ -79,13 +79,10 @@ export function PhoneKeyboard({ onKey }: PhoneKeyboardProps) {
             fieldRef.current?.focus({ preventScroll: true })
           }
         }}
-        className={cn(
-          "flex size-11 items-center justify-center rounded-full text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50",
-          isUp && "bg-secondary",
-        )}
+        className={isUp ? "bg-secondary" : undefined}
       >
         <Keyboard className="size-6" />
-      </button>
+      </IconButton>
     </>
   )
 }

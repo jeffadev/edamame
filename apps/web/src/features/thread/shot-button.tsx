@@ -1,6 +1,8 @@
 import type { Activity } from "@edamame/shared/thread"
 import { cn } from "cn"
 
+import { PICTURE_PRESS } from "@/components/control-styles"
+
 interface ShotButtonProps {
   activity: Activity
   onView: (activityId: string) => void
@@ -21,7 +23,8 @@ export function ShotButton({ activity, onView, className }: ShotButtonProps) {
         onView(id)
       }}
       className={cn(
-        "block w-full overflow-hidden rounded-sm bg-terminal outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-80",
+        PICTURE_PRESS,
+        "block w-full overflow-hidden rounded-sm bg-terminal",
         className,
       )}
     >

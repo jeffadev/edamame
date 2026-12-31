@@ -47,7 +47,7 @@ export function InlineEdit({
       }}
       enterKeyHint="done"
       className={cn(
-        "w-full rounded-xl bg-transparent px-2 text-center outline-none placeholder:text-muted-foreground/60 focus:bg-card",
+        "w-full rounded-xl bg-transparent px-2 text-center transition-colors outline-none placeholder:text-muted-foreground/60 hover:bg-card/70 focus:bg-card",
         className,
       )}
     />

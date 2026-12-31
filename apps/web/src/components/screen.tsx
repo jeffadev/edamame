@@ -3,6 +3,9 @@ import { cn } from "cn"
 import { ChevronLeft } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { ICON_BUTTON } from "./control-styles"
+import { Hint } from "./hint"
+
 interface Back {
   to: "/" | "/settings"
   label: string
@@ -31,16 +34,15 @@ export function Screen({
   return (
     <div className="flex h-full flex-col">
       <header className="grid h-[calc(var(--safe-top)+3.25rem)] shrink-0 grid-cols-[1fr_auto_1fr] items-center px-2 pt-(--safe-top)">
-        <Link
-          to={back.to}
-          aria-label={back.label}
-          className={cn(
-            "flex size-11 items-center justify-center rounded-full text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50",
-            back.to === "/" && "wide:invisible",
-          )}
-        >
-          <ChevronLeft className="size-8" />
-        </Link>
+        <Hint text={back.label}>
+          <Link
+            to={back.to}
+            aria-label={back.label}
+            className={cn(ICON_BUTTON, back.to === "/" && "wide:invisible")}
+          >
+            <ChevronLeft className="size-8" />
+          </Link>
+        </Hint>
         <h1 className="text-[17px] font-semibold">{title}</h1>
         <div className="justify-self-end">{action}</div>
       </header>

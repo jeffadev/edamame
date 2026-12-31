@@ -2,6 +2,7 @@ import type { Pea } from "@edamame/shared/peas"
 import { Link } from "@tanstack/react-router"
 import { cn } from "cn"
 
+import { ROW_PRESS } from "@/components/control-styles"
 import { PeaAvatar } from "@/components/pea/pea-avatar"
 import { TypingPeas } from "@/components/typing-peas"
 import { isBusy } from "@/lib/pea-status"
@@ -21,8 +22,10 @@ export function PinnedPeas({ peas, selectedId }: PinnedPeasProps) {
             to="/p/$peaId"
             params={{ peaId: pea.id }}
             className={cn(
-              "flex flex-col items-center gap-1.5 rounded-3xl px-1 pt-2 pb-2 outline-none focus-visible:bg-accent active:bg-accent wide:focus-visible:ring-2 wide:focus-visible:ring-ring",
-              pea.id === selectedId && "wide:bg-secondary",
+              ROW_PRESS,
+              "flex flex-col items-center gap-1.5 rounded-3xl px-1 pt-2 pb-2 wide:focus-visible:ring-2 wide:focus-visible:ring-ring",
+              pea.id === selectedId &&
+                "wide:bg-secondary wide:hover:bg-secondary",
             )}
           >
             <span className="relative">

@@ -4,6 +4,7 @@ import { cn } from "cn"
 import { ChevronRight } from "lucide-react"
 import { memo } from "react"
 
+import { ROW_PRESS } from "@/components/control-styles"
 import { PeaAvatar } from "@/components/pea/pea-avatar"
 import { TypingPeas } from "@/components/typing-peas"
 import { busyText, lastActiveAt } from "@/lib/pea-status"
@@ -24,8 +25,9 @@ export const PeaRow = memo(function PeaRow({ pea, isSelected }: PeaRowProps) {
       to="/p/$peaId"
       params={{ peaId: pea.id }}
       className={cn(
-        "group flex items-center pr-3 outline-none focus-visible:bg-accent active:bg-accent wide:rounded-2xl wide:pr-2 wide:focus-visible:ring-2 wide:focus-visible:ring-ring",
-        isSelected && "wide:bg-secondary",
+        ROW_PRESS,
+        "group flex items-center pr-3 wide:rounded-2xl wide:pr-2 wide:focus-visible:ring-2 wide:focus-visible:ring-ring",
+        isSelected && "wide:bg-secondary wide:hover:bg-secondary",
       )}
     >
       <span className="flex w-5 shrink-0 justify-center wide:w-4">

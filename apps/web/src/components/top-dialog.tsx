@@ -1,13 +1,12 @@
 import { cn } from "cn"
-import type { KeyboardEvent, ReactNode } from "react"
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useState,
+} from "react"
 
-function openOnTop(dialog: HTMLDialogElement | null) {
-  dialog?.showModal()
-  return () => {
-    // Puts the focus back where it was.
-    dialog?.close()
-  }
-}
+import { HintContainer } from "./hint-container"
 
 interface TopDialogProps {
   label: string
@@ -28,9 +27,19 @@ export function TopDialog({
   className,
   children,
 }: TopDialogProps) {
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null)
+
+  useLayoutEffect(() => {
+    dialog?.showModal()
+    return () => {
+      // Puts the focus back where it was.
+      dialog?.close()
+    }
+  }, [dialog])
+
   return (
     <dialog
-      ref={openOnTop}
+      ref={setDialog}
       aria-label={label}
       data-base-ui-swipe-ignore=""
       onCancel={(event) => {
@@ -50,7 +59,7 @@ export function TopDialog({
         className,
       )}
     >
-      {children}
+      <HintContainer value={dialog}>{children}</HintContainer>
     </dialog>
   )
 }

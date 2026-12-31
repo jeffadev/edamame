@@ -3,6 +3,7 @@ import { SquarePen } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 
 import { EmptyState } from "@/components/empty-state"
+import { IconButton } from "@/components/icon-button"
 import { SearchField } from "@/components/search-field"
 import { Button } from "@/components/ui/button"
 
@@ -46,14 +47,9 @@ export function PeaList({ selectedId, onSprout, corner }: PeaListProps) {
   return (
     <nav aria-label="Peas" className="group/list relative h-full">
       <ListToolbar isTitleShown={isTitleHidden}>
-        <button
-          type="button"
-          aria-label="Sprout a new pea"
-          onClick={onSprout}
-          className="flex size-11 items-center justify-center rounded-full text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50"
-        >
+        <IconButton label="Sprout a new pea" onClick={onSprout}>
           <SquarePen className="size-6" />
-        </button>
+        </IconButton>
       </ListToolbar>
       <div
         className={cn(

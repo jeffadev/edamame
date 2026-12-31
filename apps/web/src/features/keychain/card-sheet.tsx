@@ -10,6 +10,7 @@ import { useState } from "react"
 import { expiryText } from "@/components/card-text"
 import { FieldRow, RowInput } from "@/components/field-rows"
 import { Group, Row } from "@/components/grouped-list"
+import { IconButton } from "@/components/icon-button"
 import { Sheet } from "@/components/sheet"
 import { Switch } from "@/components/ui/switch"
 import { api } from "@/lib/api/client"
@@ -103,18 +104,18 @@ export function CardSheet({ card, isOpen, onClose }: CardSheetProps) {
               key={site}
               title={site}
               value={
-                <button
-                  type="button"
-                  aria-label={`Ask again on ${site}`}
+                <IconButton
+                  label={`Ask again on ${site}`}
+                  hint="Ask again here"
                   onClick={() =>
                     void change({
                       sites: card.sites.filter((other) => other !== site),
                     })
                   }
-                  className="-mr-3 flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50"
+                  className="-mr-3 text-muted-foreground not-disabled:hover:text-foreground"
                 >
                   <X aria-hidden="true" className="size-5" />
-                </button>
+                </IconButton>
               }
             />
           ))}

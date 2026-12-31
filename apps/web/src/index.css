@@ -24,8 +24,10 @@
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -109,8 +111,10 @@
   --popover: oklch(0.19 0.011 128);
   --popover-foreground: var(--foreground);
   --primary: #3c8426;
+  --primary-hover: color-mix(in oklch, var(--primary), white 7%);
   --primary-foreground: #fff;
   --secondary: oklch(0.29 0.013 128);
+  --secondary-hover: oklch(0.345 0.014 128);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.27 0.013 128);
   --muted-foreground: oklch(0.7 0.014 125);
@@ -159,6 +163,13 @@
   a,
   [role="button"] {
     touch-action: manipulation;
+  }
+  /* Browsers keep the arrow on buttons. Everything pressable gets the hand. */
+  :is(button, select):not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  :is([role="switch"], [role="checkbox"]):not([data-disabled]),
+  label:has([role="switch"], [role="checkbox"]):not(:has([data-disabled])) {
+    cursor: pointer;
   }
 }
 

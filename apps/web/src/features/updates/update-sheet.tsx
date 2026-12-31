@@ -2,6 +2,7 @@ import { UPDATE_COMMAND, type UpdateStatus } from "@edamame/shared/updates"
 import { cn } from "cn"
 import { useState } from "react"
 
+import { TEXT_BUTTON } from "@/components/control-styles"
 import { Group, Row } from "@/components/grouped-list"
 import { Sheet } from "@/components/sheet"
 import { Button } from "@/components/ui/button"
@@ -111,7 +112,7 @@ function WhatsNew({ url }: { url: string }) {
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="-mr-2 flex h-11 items-center rounded-full px-2 text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50"
+      className={cn(TEXT_BUTTON, "-mr-2 px-2")}
     >
       What’s new
     </a>

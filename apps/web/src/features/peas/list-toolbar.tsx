@@ -3,8 +3,10 @@ import { cn } from "cn"
 import { ChartNoAxesColumn, Settings } from "lucide-react"
 import type { ReactNode } from "react"
 
-const LINK_CLASS =
-  "relative flex size-11 items-center justify-center rounded-full text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50 data-[status=active]:bg-card"
+import { ICON_BUTTON } from "@/components/control-styles"
+import { Hint } from "@/components/hint"
+
+const LINK_CLASS = cn(ICON_BUTTON, "data-[status=active]:bg-card")
 
 interface ListToolbarProps {
   isTitleShown: boolean
@@ -19,12 +21,16 @@ export function ListToolbar({ isTitleShown, children }: ListToolbarProps) {
         isTitleShown ? "border-b blur-bar" : "bg-background",
       )}
     >
-      <Link to="/usage" aria-label="Usage" className={LINK_CLASS}>
-        <ChartNoAxesColumn className="size-6" />
-      </Link>
-      <Link to="/settings" aria-label="Settings" className={LINK_CLASS}>
-        <Settings className="size-6" />
-      </Link>
+      <Hint text="Usage">
+        <Link to="/usage" aria-label="Usage" className={LINK_CLASS}>
+          <ChartNoAxesColumn className="size-6" />
+        </Link>
+      </Hint>
+      <Hint text="Settings">
+        <Link to="/settings" aria-label="Settings" className={LINK_CLASS}>
+          <Settings className="size-6" />
+        </Link>
+      </Hint>
       <span
         aria-hidden="true"
         className={cn(

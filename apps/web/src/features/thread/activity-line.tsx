@@ -29,7 +29,7 @@ export function ActivityLine({
         type="button"
         onClick={onOpen}
         className={cn(
-          "relative mt-2 -mb-0.5 flex max-w-full items-center gap-1.5 rounded-full py-1 pr-1 pl-2 text-[13px] text-muted-foreground outline-none after:absolute after:inset-x-0 after:-inset-y-2 focus-visible:ring-2 focus-visible:ring-ring active:opacity-60",
+          "relative mt-2 -mb-0.5 flex max-w-full items-center gap-1.5 rounded-full py-1 pr-1 pl-2 text-[13px] text-muted-foreground transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:opacity-60",
           isRunning && "animate-pulse",
         )}
       >

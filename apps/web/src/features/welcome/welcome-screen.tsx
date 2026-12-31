@@ -1,7 +1,9 @@
 import { USER_NAME_MAX } from "@edamame/shared/settings"
+import { cn } from "cn"
 import { ArrowUp } from "lucide-react"
 import { type SubmitEvent, useState } from "react"
 
+import { PRIMARY_PRESS } from "@/components/control-styles"
 import { PeaAvatar } from "@/components/pea/pea-avatar"
 import { TypingPeas } from "@/components/typing-peas"
 import { api } from "@/lib/api/client"
@@ -65,7 +67,10 @@ export function WelcomeScreen() {
             type="submit"
             aria-label="That’s me"
             disabled={trimmed === "" || isSaving}
-            className="relative flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none after:absolute after:-inset-1.5 focus-visible:ring-2 focus-visible:ring-ring disabled:bg-secondary disabled:text-muted-foreground"
+            className={cn(
+              PRIMARY_PRESS,
+              "relative flex size-9 items-center justify-center rounded-full after:absolute after:-inset-1.5",
+            )}
           >
             <ArrowUp className="size-5" strokeWidth={2.5} />
           </button>

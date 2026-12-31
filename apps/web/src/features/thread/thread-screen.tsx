@@ -3,6 +3,8 @@ import { cn } from "cn"
 import { ArrowDown } from "lucide-react"
 import { useState } from "react"
 
+import { FLOATING_BUTTON } from "@/components/control-styles"
+import { Hint } from "@/components/hint"
 import { LoadError } from "@/components/load-error"
 import { LoadingPeas } from "@/components/loading-peas"
 import { PeaAvatar } from "@/components/pea/pea-avatar"
@@ -179,18 +181,21 @@ interface JumpButtonProps {
 
 function JumpButton({ isVisible, bottom, onClick }: JumpButtonProps) {
   return (
-    <button
-      type="button"
-      aria-label="Jump to the latest"
-      onClick={onClick}
-      inert={!isVisible}
-      style={{ bottom: bottom + 12 }}
-      className={cn(
-        "absolute right-4 z-10 flex size-11 items-center justify-center rounded-full border blur-bar shadow-lg transition-[scale,opacity]",
-        !isVisible && "scale-75 opacity-0",
-      )}
-    >
-      <ArrowDown className="size-5" />
-    </button>
+    <Hint text="Jump to the latest" side="left">
+      <button
+        type="button"
+        aria-label="Jump to the latest"
+        onClick={onClick}
+        inert={!isVisible}
+        style={{ bottom: bottom + 12 }}
+        className={cn(
+          FLOATING_BUTTON,
+          "right-4 z-10",
+          !isVisible && "scale-75 opacity-0",
+        )}
+      >
+        <ArrowDown className="size-5" />
+      </button>
+    </Hint>
   )
 }

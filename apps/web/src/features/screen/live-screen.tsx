@@ -2,6 +2,7 @@ import type { ComputerStatus } from "@edamame/shared/computer"
 import { cn } from "cn"
 import { X } from "lucide-react"
 
+import { IconButton } from "@/components/icon-button"
 import { TypingPeas } from "@/components/typing-peas"
 import { Button } from "@/components/ui/button"
 import { useMediaQuery } from "@/hooks/use-media-query"
@@ -44,14 +45,13 @@ export function LiveScreen({ onClose, onHandBack }: LiveScreenProps) {
   return (
     <div className="relative flex h-full flex-col">
       <header className="flex h-[calc(var(--safe-top)+3.25rem)] shrink-0 items-center gap-1 px-2 pt-(--safe-top)">
-        <button
-          type="button"
-          aria-label="Close the screen"
+        <IconButton
+          label="Close the screen"
           onClick={onClose}
-          className="mr-auto flex size-11 items-center justify-center rounded-full text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50"
+          className="mr-auto"
         >
           <X className="size-6" />
-        </button>
+        </IconButton>
         {isLive && isControlling && isTouch && (
           <PhoneKeyboard onKey={pressKey} />
         )}

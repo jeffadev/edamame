@@ -3,6 +3,8 @@ import { cn } from "cn"
 import { ArrowUpRight, ChevronLeft, ChevronRight, ImageOff } from "lucide-react"
 import { useState } from "react"
 
+import { FLOATING_BUTTON, PICTURE_PRESS } from "@/components/control-styles"
+
 import type { Shot } from "./activity-steps"
 import { ShotViewer } from "./shot-viewer"
 import { useSideScroll } from "./use-side-scroll"
@@ -92,7 +94,8 @@ function StepButton({ direction, isVisible, onStep }: StepButtonProps) {
         onStep(direction)
       }}
       className={cn(
-        "absolute top-[calc(var(--find-width)*0.625)] flex size-11 -translate-y-1/2 items-center justify-center rounded-full border blur-bar shadow-lg transition-[scale,opacity] outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 pointer-coarse:hidden",
+        FLOATING_BUTTON,
+        "top-[calc(var(--find-width)*0.625)] -translate-y-1/2 pointer-coarse:hidden",
         direction === 1 ? "right-2" : "left-2",
         !isVisible && "scale-75 opacity-0",
       )}
@@ -122,7 +125,10 @@ function FindPicture({ find, number, onView }: FindPictureProps) {
           type="button"
           aria-label={`View larger: ${find.title}`}
           onClick={onView}
-          className="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:opacity-80"
+          className={cn(
+            PICTURE_PRESS,
+            "absolute inset-0 focus-visible:ring-inset",
+          )}
         >
           <img
             src={find.imageUrl}
@@ -146,9 +152,9 @@ function FindText({ find: { title, url, price, note } }: { find: Find }) {
       href={safeLink(url)}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex flex-1 flex-col px-3 pt-2 pb-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:opacity-60"
+      className="group flex flex-1 flex-col px-3 pt-2 pb-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:opacity-60"
     >
-      <span className="line-clamp-2 text-[15px] leading-5 font-medium">
+      <span className="line-clamp-2 text-[15px] leading-5 font-medium underline-offset-2 group-hover:underline">
         {title}
       </span>
       {price !== null && (
@@ -182,7 +188,7 @@ function FindCaption({ find, number }: { find: Find; number: number }) {
         href={safeLink(url)}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex h-11 items-center gap-1 px-3 text-[15px] text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-60"
+        className="inline-flex h-11 items-center gap-1 rounded-full px-3 text-[15px] text-tint underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring active:opacity-60"
       >
         Open the page
         <ArrowUpRight aria-hidden="true" className="size-4" />

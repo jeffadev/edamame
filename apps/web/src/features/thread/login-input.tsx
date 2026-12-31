@@ -2,6 +2,8 @@ import { LOGIN_VALUE_MAX, type LoginField } from "@edamame/shared/logins"
 import { Eye, EyeOff } from "lucide-react"
 import { type KeyboardEvent, useState } from "react"
 
+import { IconButton } from "@/components/icon-button"
+
 interface LoginInputProps {
   id: string
   field: LoginField
@@ -59,9 +61,10 @@ export function LoginInput({
           className="h-full min-w-0 flex-1 bg-transparent px-3 text-[17px] outline-none"
         />
         {isSecret && (
-          <button
-            type="button"
-            aria-label={`${isShown ? "Hide" : "Show"} ${field.label}`}
+          <IconButton
+            label={`${isShown ? "Hide" : "Show"} ${field.label}`}
+            hint={isShown ? "Hide" : "Show"}
+            hintSide="top"
             // Tapping must not close the phone keyboard.
             onPointerDown={(event) => {
               event.preventDefault()
@@ -69,10 +72,10 @@ export function LoginInput({
             onClick={() => {
               setIsShown((current) => !current)
             }}
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-60"
+            className="rounded-xl text-muted-foreground not-disabled:hover:bg-transparent not-disabled:hover:text-foreground"
           >
             <Icon aria-hidden="true" className="size-5" />
-          </button>
+          </IconButton>
         )}
       </div>
     </div>

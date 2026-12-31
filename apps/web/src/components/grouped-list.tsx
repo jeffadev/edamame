@@ -3,6 +3,8 @@ import { cn } from "cn"
 import { ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { ROW_PRESS } from "./control-styles"
+
 interface GroupProps {
   title?: string
   footer?: ReactNode
@@ -53,9 +55,6 @@ const TONES = {
   destructive: "text-destructive",
 }
 
-const PRESSABLE_CLASS =
-  "outline-none focus-visible:bg-accent active:bg-accent disabled:opacity-50"
-
 const ROW_CLASS =
   "flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left text-[17px]"
 
@@ -98,7 +97,7 @@ export function Row({
   )
   if (to !== undefined) {
     return (
-      <Link to={to} className={cn(ROW_CLASS, PRESSABLE_CLASS)}>
+      <Link to={to} className={cn(ROW_CLASS, ROW_PRESS)}>
         {content}
       </Link>
     )
@@ -111,7 +110,11 @@ export function Row({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={cn(ROW_CLASS, PRESSABLE_CLASS)}
+      className={cn(
+        ROW_CLASS,
+        ROW_PRESS,
+        "disabled:pointer-events-none disabled:opacity-50",
+      )}
     >
       {content}
     </button>

@@ -1,3 +1,7 @@
+import { cn } from "cn"
+
+import { PRIMARY_PRESS } from "./control-styles"
+
 interface UpdateToastProps {
   onRefresh: () => void
 }
@@ -11,7 +15,10 @@ export function UpdateToast({ onRefresh }: UpdateToastProps) {
         <button
           type="button"
           onClick={onRefresh}
-          className="rounded-full bg-primary px-3.5 py-1.5 font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-70"
+          className={cn(
+            PRIMARY_PRESS,
+            "rounded-full px-3.5 py-1.5 font-medium",
+          )}
         >
           Refresh
         </button>

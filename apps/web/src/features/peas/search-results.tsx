@@ -2,8 +2,10 @@ import type { Pea } from "@edamame/shared/peas"
 import type { SearchHit } from "@edamame/shared/thread"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import { cn } from "cn"
 import { useDeferredValue } from "react"
 
+import { ROW_PRESS } from "@/components/control-styles"
 import { LoadError } from "@/components/load-error"
 import { LoadingPeas } from "@/components/loading-peas"
 import { PeaAvatar } from "@/components/pea/pea-avatar"
@@ -81,7 +83,7 @@ function HitRow({ hit, pea }: { hit: SearchHit; pea: Pea | undefined }) {
       to="/p/$peaId"
       params={{ peaId: pea.id }}
       search={{ at: hit.seq }}
-      className="flex items-center gap-3 px-5 py-2.5 outline-none focus-visible:bg-accent active:bg-accent"
+      className={cn(ROW_PRESS, "flex items-center gap-3 px-5 py-2.5")}
     >
       <PeaAvatar seed={pea.avatarSeed} hue={pea.hue} className="size-10" />
       <span className="min-w-0 flex-1">

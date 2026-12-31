@@ -137,7 +137,7 @@ function BubbleFootnote({ message, outbox, isDelivered }: BubbleFootnoteProps) {
       <button
         type="button"
         onClick={() => void retryMessage(message.peaId, outbox)}
-        className="-mb-2 flex h-11 items-center gap-1.5 px-1 text-[13px] text-destructive"
+        className="-mb-2 flex h-11 items-center gap-1.5 rounded-lg px-1 text-[13px] text-destructive underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring active:opacity-60"
       >
         <CircleAlert aria-hidden="true" className="size-4" />
         Not delivered. Tap to try again

@@ -1,6 +1,7 @@
 import type { Attachment } from "@edamame/shared/thread"
 import { FileText, X } from "lucide-react"
 
+import { Hint } from "@/components/hint"
 import { TypingPeas } from "@/components/typing-peas"
 
 interface DraftAttachmentsProps {
@@ -33,16 +34,18 @@ export function DraftAttachments({
               <span className="truncate">{attachment.name}</span>
             </span>
           )}
-          <button
-            type="button"
-            aria-label={`Remove ${attachment.name}`}
-            onClick={() => {
-              onRemove(attachment.id)
-            }}
-            className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-black/70 text-white after:absolute after:-inset-2.5"
-          >
-            <X className="size-3.5" strokeWidth={2.5} />
-          </button>
+          <Hint text="Remove" side="top">
+            <button
+              type="button"
+              aria-label={`Remove ${attachment.name}`}
+              onClick={() => {
+                onRemove(attachment.id)
+              }}
+              className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-black/70 text-white transition-colors outline-none after:absolute after:-inset-2.5 hover:bg-black focus-visible:ring-2 focus-visible:ring-ring active:opacity-60"
+            >
+              <X className="size-3.5" strokeWidth={2.5} />
+            </button>
+          </Hint>
         </li>
       ))}
       {uploading > 0 && (

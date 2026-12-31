@@ -17,7 +17,7 @@ export function FieldRow({
   return (
     <label
       className={cn(
-        "flex min-h-12 px-4 text-[17px]",
+        "flex min-h-12 px-4 text-[17px] transition-colors hover:bg-accent/50",
         isStacked ? "flex-col py-2.5" : "items-center gap-4",
       )}
     >

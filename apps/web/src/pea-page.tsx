@@ -1,5 +1,6 @@
 import { getRouteApi } from "@tanstack/react-router"
 
+import { TEXT_BUTTON } from "@/components/control-styles"
 import { EmptyState } from "@/components/empty-state"
 import { ContactCard } from "@/features/contact/contact-card"
 import { ThreadScreen } from "@/features/thread/thread-screen"
@@ -23,7 +24,7 @@ export function PeaPage() {
           <button
             type="button"
             onClick={() => void navigate({ to: "/" })}
-            className="h-11 px-4 text-[17px] text-tint"
+            className={TEXT_BUTTON}
           >
             Back to your peas
           </button>

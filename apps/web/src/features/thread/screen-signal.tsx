@@ -1,5 +1,6 @@
 import { Monitor } from "lucide-react"
 
+import { IconButton } from "@/components/icon-button"
 import { useLinger } from "@/hooks/use-linger"
 import { useLive } from "@/lib/live/store"
 import { closeScreen, useScreenView, watchScreen } from "@/lib/screen-view"
@@ -19,9 +20,9 @@ export function ScreenSignal({ peaId }: { peaId: string }) {
     return null
   }
   return (
-    <button
-      type="button"
-      aria-label="See the screen"
+    <IconButton
+      label="See the screen"
+      hint={isOpen ? "Hide the screen" : "See the screen"}
       aria-pressed={isOpen}
       onClick={() => {
         if (isOpen) {
@@ -30,9 +31,9 @@ export function ScreenSignal({ peaId }: { peaId: string }) {
           watchScreen(peaId)
         }
       }}
-      className="absolute top-(--safe-top) right-1.5 flex size-13 animate-in items-center justify-center rounded-full text-tint outline-none fade-in focus-visible:ring-2 focus-visible:ring-ring active:opacity-50"
+      className="absolute top-(--safe-top) right-1.5 size-13 animate-in fade-in"
     >
       <Monitor className="size-6 animate-pulse" />
-    </button>
+    </IconButton>
   )
 }

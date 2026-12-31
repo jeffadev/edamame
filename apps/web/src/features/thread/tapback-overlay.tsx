@@ -98,7 +98,7 @@ export function TapbackOverlay({ pressed, onClose }: TapbackOverlayProps) {
             onClick={() => {
               react(emoji)
             }}
-            className="flex size-11 items-center justify-center rounded-full text-[23px] outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-110 aria-pressed:bg-primary"
+            className="flex size-11 items-center justify-center rounded-full text-[23px] transition-[scale,background-color] outline-none not-aria-pressed:hover:bg-secondary-hover focus-visible:ring-2 focus-visible:ring-ring active:scale-110 aria-pressed:bg-primary"
           >
             {emoji}
           </button>
@@ -123,7 +123,7 @@ export function TapbackOverlay({ pressed, onClose }: TapbackOverlayProps) {
             Math.min(top + rect.height, window.innerHeight - MENU_SPACE) + 12,
           ...side,
         }}
-        className="absolute flex h-12 w-48 animate-bubble-in items-center justify-between rounded-2xl bg-secondary px-4 text-[17px] shadow-xl outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-accent"
+        className="absolute flex h-12 w-48 animate-bubble-in items-center justify-between rounded-2xl bg-secondary px-4 text-[17px] shadow-xl transition-colors outline-none hover:bg-secondary-hover focus-visible:ring-2 focus-visible:ring-ring active:bg-accent"
       >
         Copy
         <Copy aria-hidden="true" className="size-5" />

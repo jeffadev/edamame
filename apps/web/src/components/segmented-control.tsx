@@ -28,7 +28,7 @@ export function SegmentedControl<T extends string>({
             onChange(option.value)
           }}
           className={cn(
-            "relative h-9 flex-1 rounded-full px-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:ring-2 focus-visible:ring-ring",
+            "relative h-9 flex-1 rounded-full px-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
             "aria-pressed:bg-secondary aria-pressed:text-foreground",
           )}
         >

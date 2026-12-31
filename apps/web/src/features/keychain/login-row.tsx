@@ -2,6 +2,7 @@ import type { SavedLogin } from "@edamame/shared/logins"
 import { Trash2 } from "lucide-react"
 
 import { Row } from "@/components/grouped-list"
+import { IconButton } from "@/components/icon-button"
 import { dayLabel, daysAgo } from "@/lib/time"
 
 function lastUsedText(at: number | null) {
@@ -29,14 +30,14 @@ export function LoginRow({ login, onDelete }: LoginRowProps) {
         </>
       }
       value={
-        <button
-          type="button"
-          aria-label={`Delete the login for ${login.site}`}
+        <IconButton
+          label={`Delete the login for ${login.site}`}
+          hint="Delete"
           onClick={onDelete}
-          className="-mr-3 flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50"
+          className="-mr-3 text-muted-foreground not-disabled:hover:bg-destructive/15 not-disabled:hover:text-destructive"
         >
           <Trash2 aria-hidden="true" className="size-5" />
-        </button>
+        </IconButton>
       }
     />
   )

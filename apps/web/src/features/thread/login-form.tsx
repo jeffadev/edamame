@@ -50,12 +50,12 @@ export function LoginForm({ message, login, isAnswered }: LoginFormProps) {
           />
         ))}
       </div>
-      <label className="flex min-h-11 items-center gap-2.5 px-2 text-[15px]">
+      <label className="group flex min-h-11 items-center gap-2.5 px-2 text-[15px]">
         <Checkbox
           checked={form.save}
           disabled={isBusy}
           onCheckedChange={form.setSave}
-          className="size-5"
+          className="size-5 group-hover:border-ring"
         />
         Save for next time
       </label>

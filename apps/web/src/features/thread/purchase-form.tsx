@@ -33,7 +33,7 @@ export function PurchaseForm({
   return (
     <>
       {card && (
-        <label className="mx-1 flex h-11 items-center gap-3 rounded-xl border border-input bg-background/40 px-3 text-[15px] focus-within:border-ring">
+        <label className="mx-1 flex h-11 items-center gap-3 rounded-xl border border-input bg-background/40 px-3 text-[15px] transition-colors focus-within:border-ring hover:border-ring/60">
           <span className="shrink-0 text-muted-foreground">Pay with</span>
           <RowSelect
             value={card.id}
@@ -76,12 +76,12 @@ export function PurchaseForm({
           Many shops use this payment page, so peas ask here every time.
         </p>
       ) : (
-        <label className="flex min-h-11 items-center gap-2.5 px-2 text-[15px]">
+        <label className="group flex min-h-11 items-center gap-2.5 px-2 text-[15px]">
           <Checkbox
             checked={always}
             disabled={answer.isBusy}
             onCheckedChange={setAlways}
-            className="size-5"
+            className="size-5 group-hover:border-ring"
           />
           Always allow on this site
         </label>

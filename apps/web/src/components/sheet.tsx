@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import type { ReactNode } from "react"
 
+import { TEXT_BUTTON } from "@/components/control-styles"
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
 
 interface SheetProps {
@@ -80,10 +81,7 @@ export function SheetButton({
   return (
     <button
       type={type}
-      className={cn(
-        "h-11 rounded-full px-3 text-[17px] text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50 disabled:text-muted-foreground",
-        isStrong && "font-semibold",
-      )}
+      className={cn(TEXT_BUTTON, isStrong && "font-semibold")}
       {...props}
     />
   )

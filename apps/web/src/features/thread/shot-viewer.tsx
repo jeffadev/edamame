@@ -2,6 +2,7 @@ import { cn } from "cn"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { type KeyboardEvent, type ReactNode, useState } from "react"
 
+import { IconButton } from "@/components/icon-button"
 import { TopDialog } from "@/components/top-dialog"
 
 import { ActivityTitle } from "./activity-line"
@@ -54,35 +55,37 @@ export function ShotViewer({
         <span className="px-3 text-[15px] text-muted-foreground tabular-nums">
           {index + 1} of {shots.length}
         </span>
-        <ViewerButton label="Close" onClick={onClose}>
+        <IconButton label="Close" onClick={onClose}>
           <X className="size-6" />
-        </ViewerButton>
+        </IconButton>
       </header>
       <ZoomableShot key={shot.id} shot={shot} />
       <footer className="flex items-center gap-2 px-2 pt-2 pb-[calc(var(--safe-bottom)+0.75rem)]">
-        <ViewerButton
+        <IconButton
           label="Previous"
+          hintSide="top"
           disabled={index === 0}
           onClick={() => {
             go(-1)
           }}
         >
           <ChevronLeft className="size-6" />
-        </ViewerButton>
+        </IconButton>
         {caption ?? (
           <p className="min-w-0 flex-1 text-center text-[15px] wrap-break-word first-letter:uppercase">
             <ActivityTitle title={shot.title} />
           </p>
         )}
-        <ViewerButton
+        <IconButton
           label="Next"
+          hintSide="top"
           disabled={index === shots.length - 1}
           onClick={() => {
             go(1)
           }}
         >
           <ChevronRight className="size-6" />
-        </ViewerButton>
+        </IconButton>
       </footer>
     </TopDialog>
   )
@@ -112,25 +115,5 @@ function ZoomableShot({ shot }: { shot: Shot }) {
         />
       </button>
     </div>
-  )
-}
-
-interface ViewerButtonProps {
-  label: string
-  disabled?: boolean
-  onClick: () => void
-  children: ReactNode
-}
-
-function ViewerButton({ label, children, ...props }: ViewerButtonProps) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className="flex size-11 shrink-0 items-center justify-center rounded-full text-tint outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-50 disabled:opacity-25"
-      {...props}
-    >
-      {children}
-    </button>
   )
 }
