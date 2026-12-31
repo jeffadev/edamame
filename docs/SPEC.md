@@ -926,7 +926,8 @@ full of peas: cute, a little playful, never corporate.
 - **Activities**: consecutive tool calls collapse into one quiet line between
   bubbles ("ran 3 commands ›", "used the computer ›"); tapping opens a sheet
   with each step, its output and its screenshot. No mention of where it ran.
-- **Tapbacks**: long-press or double-tap a bubble.
+- **Tapbacks**: long-press or double-tap a bubble. With a mouse, a small button
+  comes up beside the bubble under it.
 - **Contact card** (sheet): big avatar, editable name, tagline, personality,
   purpose, model picker, usage (today / 7 days / all time), routines (add,
   edit, toggle, run now), memory (digest, memories with add/edit/pin/delete,

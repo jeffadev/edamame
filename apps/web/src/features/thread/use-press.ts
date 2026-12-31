@@ -4,7 +4,7 @@ const LONG_PRESS_MS = 420
 const MOVE_TOLERANCE = 10
 
 /** Long-press on touch, double-tap or double-click anywhere, Enter on a key. */
-export function usePress(onPress: (element: HTMLElement) => void) {
+export function usePress(onPress: () => void) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const start = useRef({ x: 0, y: 0 })
 
@@ -20,10 +20,9 @@ export function usePress(onPress: (element: HTMLElement) => void) {
       if (event.pointerType === "mouse") {
         return
       }
-      const element = event.currentTarget
       start.current = { x: event.clientX, y: event.clientY }
       timer.current = setTimeout(() => {
-        onPress(element)
+        onPress()
       }, LONG_PRESS_MS)
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
@@ -37,9 +36,7 @@ export function usePress(onPress: (element: HTMLElement) => void) {
     },
     onPointerUp: cancel,
     onPointerCancel: cancel,
-    onDoubleClick: (event: MouseEvent<HTMLElement>) => {
-      onPress(event.currentTarget)
-    },
+    onDoubleClick: onPress,
     onContextMenu: (event: MouseEvent<HTMLElement>) => {
       // Android fires this on long-press: we've got it covered.
       if (window.matchMedia("(pointer: coarse)").matches) {

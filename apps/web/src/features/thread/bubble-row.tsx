@@ -1,7 +1,7 @@
 import type { Message } from "@edamame/shared/thread"
 import { cn } from "cn"
 import { CircleAlert } from "lucide-react"
-import { memo, useState } from "react"
+import { memo, useRef, useState } from "react"
 
 import { retryMessage } from "@/lib/live/actions"
 import type { OutboxEntry } from "@/lib/live/outbox"
@@ -9,6 +9,7 @@ import type { OutboxEntry } from "@/lib/live/outbox"
 import { TextBubble } from "./bubble"
 import { BubbleAttachments } from "./bubble-attachments"
 import { FindCards } from "./find-cards"
+import { ReactButton } from "./react-button"
 import { ReactionBadges } from "./reaction-badges"
 import type { BubbleRow as BubbleRowData } from "./thread-rows"
 import { usePress } from "./use-press"
@@ -44,11 +45,15 @@ export const BubbleRow = memo(function BubbleRow({
   const hasReactions = message.reactions.length > 0
   // History appears in place; only what's new on screen pops in.
   const [isNew] = useState(outbox !== null || message.status === "streaming")
-  const press = usePress((element) => {
-    if (outbox === null) {
-      onPress({ message, rect: element.getBoundingClientRect() })
+  const bubbleRef = useRef<HTMLDivElement>(null)
+  const press = usePress(open)
+
+  function open() {
+    // Until it's sent, there is nothing to react to.
+    if (outbox === null && bubbleRef.current) {
+      onPress({ message, rect: bubbleRef.current.getBoundingClientRect() })
     }
-  })
+  }
 
   if (message.finds) {
     return (
@@ -90,6 +95,7 @@ export const BubbleRow = memo(function BubbleRow({
         {message.text.trim() !== "" && (
           <div
             {...press}
+            ref={bubbleRef}
             role="group"
             tabIndex={0}
             aria-label={
@@ -100,16 +106,20 @@ export const BubbleRow = memo(function BubbleRow({
                 event.key === "Enter" &&
                 event.target === event.currentTarget
               ) {
-                onPress({
-                  message,
-                  rect: event.currentTarget.getBoundingClientRect(),
-                })
+                open()
               }
             }}
-            className="relative max-w-full rounded-bubble outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
+            className="group/bubble relative max-w-full rounded-bubble outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
           >
             <TextBubble text={message.text} isUser={isUser} hasTail={isLast} />
             <ReactionBadges reactions={message.reactions} isUser={isUser} />
+            {outbox === null && (
+              <ReactButton
+                isUser={isUser}
+                hasReactions={hasReactions}
+                onClick={open}
+              />
+            )}
           </div>
         )}
       </div>
