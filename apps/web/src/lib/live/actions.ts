@@ -8,7 +8,7 @@ import type { UpdateStatus } from "@edamame/shared/updates"
 import { api } from "@/lib/api/client"
 
 import { removePea } from "./apply-event"
-import type { OutboxEntry } from "./outbox"
+import { type OutboxEntry, settleOutbox } from "./outbox"
 import { EMPTY_THREAD, type ThreadState } from "./state"
 import { dispatchEvent, type Draft, useLive } from "./store"
 import { loadLatest } from "./sync"
@@ -69,8 +69,10 @@ let nextLocalId = 0
 
 export async function sendMessage(peaId: string, draft: Draft) {
   nextLocalId += 1
+  const thread = useLive.getState().threads[peaId]
   const entry: OutboxEntry = {
-    localId: `local-${String(nextLocalId)}`,
+    localId: nextLocalId,
+    afterSeq: thread?.items.at(-1)?.seq ?? (thread?.loaded ? 0 : null),
     text: draft.text.trim(),
     attachments: draft.attachments,
     createdAt: Date.now(),
@@ -83,7 +85,9 @@ export async function sendMessage(peaId: string, draft: Draft) {
 export async function retryMessage(peaId: string, entry: OutboxEntry) {
   setOutbox(peaId, (entries) =>
     entries.map((other) =>
-      other.localId === entry.localId ? { ...other, status: "sending" } : other,
+      other.localId === entry.localId
+        ? { ...other, status: "sending", retryAfterId: nextLocalId }
+        : other,
     ),
   )
   await deliver(peaId, entry)
@@ -97,7 +101,7 @@ async function deliver(peaId: string, entry: OutboxEntry) {
     })
     putThreadItem(peaId, result.item)
     setOutbox(peaId, (entries) =>
-      entries.filter((other) => other.localId !== entry.localId),
+      settleOutbox(entries, result.item, entry.localId),
     )
   } catch (error) {
     console.warn("Message not sent", error)

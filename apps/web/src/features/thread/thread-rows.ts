@@ -62,7 +62,7 @@ function isBlank(message: Message) {
 
 function outboxMessage(entry: OutboxEntry, peaId: string): Message {
   return {
-    id: entry.localId,
+    id: `local-${String(entry.localId)}`,
     peaId,
     role: "user",
     text: entry.text,
@@ -120,6 +120,7 @@ function joinGroups(rows: ThreadRow[]) {
     if (
       row.type === "bubble" &&
       previous?.type === "bubble" &&
+      previous.outbox?.status !== "failed" &&
       previous.message.role === row.message.role
     ) {
       previous.isLast = false
@@ -152,7 +153,22 @@ export function buildThreadRows(
     previousAt = at
   }
 
+  // A failed text stays where it was sent. Appending it at the end can put
+  // every newer message a whole screen above the bottom.
+  let next = 0
+  function addOutgoingBefore(seq: number) {
+    let entry = outbox[next]
+    while (entry && (entry.afterSeq ?? 0) < seq) {
+      const message = outboxMessage(entry, peaId)
+      addTimeLine(message.createdAt, message.id)
+      rows.push(bubble(message, null, entry))
+      next += 1
+      entry = outbox[next]
+    }
+  }
+
   for (const item of items) {
+    addOutgoingBefore(item.seq)
     if (item.type === "message" && isBlank(item.message)) {
       continue
     }
@@ -179,10 +195,7 @@ export function buildThreadRows(
         : bubble(item.message, item.seq),
     )
   }
-  for (const entry of outbox) {
-    addTimeLine(entry.createdAt, entry.localId)
-    rows.push(bubble(outboxMessage(entry, peaId), null, entry))
-  }
+  addOutgoingBefore(Infinity)
   joinGroups(rows)
   markDelivered(rows)
   markAnswered(rows)
