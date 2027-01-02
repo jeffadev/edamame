@@ -7,7 +7,6 @@ import { errorMessage } from "../../lib/text"
 import type { ReportProblem } from "../diagnostics/problem"
 import type { Clis } from "../engine/clis"
 
-const HUES = 360
 const FALLBACK_NAMES = [
   "Mabel",
   "Otis",
@@ -62,18 +61,16 @@ const TEMPERAMENTS = [
 ]
 
 const SYSTEM_PROMPT = `You invent characters for a chat app full of small, friendly AI companions called peas. Reply with one JSON object and nothing else:
-{"name": string, "tagline": string, "personality": string, "hue": number}
+{"name": string, "tagline": string, "personality": string}
 
 name: a realistic human first name, one word, that a real person could have. Never a food, plant or pun.
 tagline: at most six words, lower case, no full stop, about their manner, like "dry wit, straight answers" or "calm and thorough".
-personality: exactly two sentences in the second person ("You are..."), about temperament and how they talk: for example blunt or gentle, dry or sunny, brisk or patient, how they joke. Keep them someone you would want to text every day: clear, easy to talk to, useful. No hobbies, jobs, backstory, favourite things or activities, and nothing they would have to pretend to be doing. Never mention peas, apps, computers or being an AI.
-hue: 0 to 359, a colour that suits them.`
+personality: exactly two sentences in the second person ("You are..."), about temperament and how they talk: for example blunt or gentle, dry or sunny, brisk or patient, how they joke. Keep them someone you would want to text every day: clear, easy to talk to, useful. No hobbies, jobs, backstory, favourite things or activities, and nothing they would have to pretend to be doing. Never mention peas, apps, computers or being an AI.`
 
 const identitySchema = z.object({
   name: z.string().trim().min(1).max(PEA_NAME_MAX),
   tagline: z.string().trim().max(120).catch(""),
   personality: z.string().trim().max(1000).catch(""),
-  hue: z.number().min(0).max(HUES).catch(100),
 })
 export type Identity = z.infer<typeof identitySchema>
 
@@ -93,7 +90,6 @@ export function fallbackIdentity(taken: string[]): Identity {
     tagline: "curious about everything",
     personality:
       "You are curious, kind and a little cheeky. You ask good questions and remember the answers.",
-    hue: Math.floor(Math.random() * HUES),
   }
 }
 

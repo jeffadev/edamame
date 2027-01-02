@@ -18,6 +18,7 @@ export const API = {
   pea: (peaId: string) => `/api/peas/${peaId}`, // GET, PATCH UpdatePeaInput -> Pea, DELETE -> 204
   peaRead: (peaId: string) => `/api/peas/${peaId}/read`, // POST -> Pea (unreadCount 0)
   peaStop: (peaId: string) => `/api/peas/${peaId}/stop`, // POST -> Pea (aborts the running turn)
+  peaLook: (peaId: string) => `/api/peas/${peaId}/look`, // POST -> Pea (a new face and colour)
 
   thread: (peaId: string) => `/api/peas/${peaId}/thread`, // GET ?before=<seq>&limit= -> ThreadPage
   messages: (peaId: string) => `/api/peas/${peaId}/messages`, // POST SendMessageInput -> SendMessageResult

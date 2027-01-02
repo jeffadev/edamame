@@ -70,6 +70,8 @@ export interface EdamameApi {
   deletePea: (peaId: string) => Promise<void>
   markRead: (peaId: string) => Promise<Pea>
   stopPea: (peaId: string) => Promise<Pea>
+  /** Gives the pea another face and colour. */
+  refreshLook: (peaId: string) => Promise<Pea>
 
   thread: (peaId: string, query?: ThreadQuery) => Promise<ThreadPage>
   sendMessage: (

@@ -1,3 +1,4 @@
+import { pickLook } from "@edamame/shared/avatar-look"
 import { CLIS, PEA_MODELS } from "@edamame/shared/models"
 import type { CreatePeaInput } from "@edamame/shared/peas"
 import type { SearchHit } from "@edamame/shared/thread"
@@ -27,10 +28,10 @@ const MOCK_PASSCODE = "edamame"
 const MAX_HITS = 20
 
 const NEW_PEAS = [
-  { name: "Noor", tagline: "asks the second question", hue: 172 },
-  { name: "Mateus", tagline: "optimist with a spreadsheet", hue: 268 },
-  { name: "Saoirse", tagline: "knows a shortcut", hue: 330 },
-  { name: "Ravi", tagline: "collects very small facts", hue: 72 },
+  { name: "Noor", tagline: "asks the second question" },
+  { name: "Mateus", tagline: "optimist with a spreadsheet" },
+  { name: "Saoirse", tagline: "knows a shortcut" },
+  { name: "Ravi", tagline: "collects very small facts" },
 ]
 
 function wait(ms: number) {
@@ -82,8 +83,7 @@ function sproutPea(world: MockWorld, turns: MockTurns, input: CreatePeaInput) {
       input.personality ??
       "You are curious and kind. You ask one good question at a time.",
     purpose: input.purpose ?? "",
-    avatarSeed: `${name}-${id}`,
-    hue: identity?.hue ?? 96,
+    ...pickLook([...world.peas.values()], () => nextId("look")),
     model: input.model ?? world.settings.defaultModel,
   })
   world.peas.set(id, pea)
@@ -165,6 +165,13 @@ export function createMockApi(): EdamameApi {
       // Answers once the turn has wound down, like the real server.
       return respond(() => world.getPea(peaId))
     },
+    refreshLook: (peaId) =>
+      respond(() => {
+        const pea = world.getPea(peaId)
+        const others = [...world.peas.values()].filter(({ id }) => id !== peaId)
+        const look = pickLook(others, () => nextId("look"), pea)
+        return world.patchPea(peaId, look)
+      }),
 
     thread: (peaId, query) =>
       respond(() => {

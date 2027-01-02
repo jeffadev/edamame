@@ -1,4 +1,4 @@
-import type { AvatarTraits } from "@/lib/avatar-traits"
+import type { AvatarTraits } from "@edamame/shared/avatar-traits"
 
 import type { PeaPalette } from "./pea-palette"
 

@@ -1,10 +1,14 @@
+import {
+  avatarTraits,
+  EYES,
+  MOUTHS,
+  TOPPERS,
+} from "@edamame/shared/avatar-traits"
 import { render } from "@testing-library/react"
 import { createElement } from "react"
 import { describe, expect, it } from "vitest"
 
 import { PeaAvatar } from "@/components/pea/pea-avatar"
-
-import { avatarTraits, EYES, MOUTHS, TOPPERS } from "./avatar-traits"
 
 const SEEDS = Array.from({ length: 300 }, (_, index) => `seed-${String(index)}`)
 
@@ -21,6 +25,19 @@ describe("avatarTraits", () => {
 
   it("never changes: peas already out there keep their faces", () => {
     expect([avatarTraits("mabel"), avatarTraits("otis")]).toMatchSnapshot()
+  })
+
+  it.each([
+    ["mabel-37", "tall smile blush leaf none 5 17 55"],
+    ["otis-16", "happy grin blush leaf glasses -6 16 56"],
+    ["ines-13", "dots grin blush bow none -2 16 54"],
+    ["door-4", "tall grin round sprout none 5 14 57"],
+    [
+      "019b7c5e-3c1a-7f2e-9d4b-6a1f0c8e2b57",
+      "tall tongue blush leaf brows 1 13 55",
+    ],
+  ])("keeps the face of %s", (seed, face) => {
+    expect(Object.values(avatarTraits(seed)).join(" ")).toBe(face)
   })
 
   it("uses every look across many seeds", () => {

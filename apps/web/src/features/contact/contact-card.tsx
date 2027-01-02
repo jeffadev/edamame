@@ -2,7 +2,6 @@ import type { Pea } from "@edamame/shared/peas"
 import { Pin, PinOff } from "lucide-react"
 
 import { Group, Row } from "@/components/grouped-list"
-import { PeaAvatar } from "@/components/pea/pea-avatar"
 import { Sheet } from "@/components/sheet"
 import { useBrains } from "@/hooks/use-brains"
 import { api } from "@/lib/api/client"
@@ -16,6 +15,7 @@ import { IdentityGroup } from "./identity-group"
 import { InlineEdit } from "./inline-edit"
 import { MemoryGroups } from "./memory-groups"
 import { ModelGroup } from "./model-group"
+import { PeaLook } from "./pea-look"
 import { RoutinesGroup } from "./routines-group"
 import { savePea } from "./save-pea"
 import { UsageGroup } from "./usage-group"
@@ -39,11 +39,7 @@ export function ContactCard({
   return (
     <Sheet open={isOpen} onClose={onClose} title="Contact card">
       <div className="flex flex-col items-center pt-3 pb-1 text-center">
-        <PeaAvatar
-          seed={pea.avatarSeed}
-          hue={pea.hue}
-          className="size-30 animate-bubble-in"
-        />
+        <PeaLook pea={pea} />
         <InlineEdit
           key={pea.name}
           label="Name"

@@ -1,8 +1,10 @@
+import { pickLook } from "@edamame/shared/avatar-look"
 import type { CreatePeaInput, Pea, UpdatePeaInput } from "@edamame/shared/peas"
 
 import { ConflictError } from "../../lib/errors"
 import type { EventBus } from "../../lib/event-bus"
 import { newId } from "../../lib/ids"
+import { createLine } from "../../lib/line"
 import { errorMessage } from "../../lib/text"
 import type { AttachmentsService } from "../attachments/service"
 import type { ReportProblem } from "../diagnostics/problem"
@@ -48,7 +50,9 @@ export interface PeasDeps {
 export function createPeasService(deps: PeasDeps) {
   const { repo, roster, bus, settings, engine, thread, clis } = deps
   /** Peas sprout one at a time, so names and the limit cannot race. */
-  let line: Promise<unknown> = Promise.resolve()
+  const sproutInLine = createLine()
+  /** Looks are picked and saved one at a time, so no two get one colour. */
+  const lookInLine = createLine()
 
   async function sprout(input: CreatePeaInput, origin: Origin): Promise<Pea> {
     const { maxPeas, defaultModel, userName } = await settings.get()
@@ -65,7 +69,7 @@ export function createPeasService(deps: PeasDeps) {
     const invented = await deps.inventIdentity(id, wishes, taken)
     const now = Date.now()
     const name = input.name ?? invented.name
-    await repo.insert({
+    const row = {
       id,
       name,
       slug: uniqueSlug(name, new Set(others.map((pea) => pea.slug))),
@@ -73,12 +77,14 @@ export function createPeasService(deps: PeasDeps) {
       personality: input.personality ?? invented.personality,
       purpose: input.purpose ?? "",
       model,
-      avatarSeed: newId(),
-      hue: Math.round(invented.hue) % 360,
       parentId: origin.parent?.id ?? null,
       createdBy: origin.createdBy,
       createdAt: now,
       updatedAt: now,
+    }
+    await lookInLine(async () => {
+      // Read again: a look may have changed while the pea was being invented.
+      await repo.insert({ ...row, ...pickLook(await repo.list(), newId) })
     })
     const pea = await roster.get(id)
     bus.publish({ type: "pea.created", pea })
@@ -95,9 +101,7 @@ export function createPeasService(deps: PeasDeps) {
   }
 
   function create(input: CreatePeaInput, origin: Origin): Promise<Pea> {
-    const result = line.then(() => sprout(input, origin))
-    line = result.catch(() => undefined)
-    return result
+    return sproutInLine(() => sprout(input, origin))
   }
 
   function needsFreshSegment(before: PeaRow, input: UpdatePeaInput) {
@@ -134,6 +138,18 @@ export function createPeasService(deps: PeasDeps) {
         const note = `${before.name} is now called ${input.name}`
         await thread.addNote(id, "pea_renamed", note)
       }
+      await roster.publish(id)
+      return await roster.get(id)
+    },
+
+    /** Another face and colour, unlike those of the other peas. */
+    async refreshLook(id: string): Promise<Pea> {
+      await lookInLine(async () => {
+        const current = await roster.require(id)
+        const others = (await repo.list()).filter((other) => other.id !== id)
+        const look = pickLook(others, newId, current)
+        await repo.update(id, { ...look, updatedAt: Date.now() })
+      })
       await roster.publish(id)
       return await roster.get(id)
     },

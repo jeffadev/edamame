@@ -54,6 +54,8 @@ export const httpApi: EdamameApi = {
     request(peaSchema, API.peaRead(peaId), { method: "POST" }),
   stopPea: (peaId) =>
     request(peaSchema, API.peaStop(peaId), { method: "POST" }),
+  refreshLook: (peaId) =>
+    request(peaSchema, API.peaLook(peaId), { method: "POST" }),
 
   thread: (peaId, query) =>
     request(threadPageSchema, API.thread(peaId), {

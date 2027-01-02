@@ -59,7 +59,7 @@ export function createFakeCli() {
     questions,
     /** Whether the first CLI is signed in. The other one always is. */
     loggedIn: true,
-    answer: '{"name":"Mabel","tagline":"t","personality":"p","hue":90}',
+    answer: '{"name":"Mabel","tagline":"t","personality":"p"}',
   }
   const usable = {
     installed: true,

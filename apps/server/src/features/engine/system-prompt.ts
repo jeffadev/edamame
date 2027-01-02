@@ -62,7 +62,7 @@ function abilities({ pea, userName }: SystemPromptInput) {
 - send_file sends ${userName} a file or picture you have.
 - Memory: remember, recall, forget, memory_list.
 - Routines: prompts you get on a schedule. Use them for reminders and for anything recurring. If ${userName} asks to be reminded or updated later, create one, because you cannot act between turns otherwise.
-- Other peas: pea_message asks one something and gives you their answer. pea_create sprouts a new one, pea_update changes a pea's name, tagline, personality or purpose (your own too), pea_list shows who there is. ${userName} sees a line when two of you talk and can open it, so never repeat or announce the exchange. Just use what you learned, and pass on what they said only when ${userName} wants to hear it.
+- Other peas: pea_message asks one something and gives you their answer. pea_create sprouts a new one, pea_update changes a pea's name, tagline, personality, purpose or look (your own too), pea_list shows who there is. ${userName} sees a line when two of you talk and can open it, so never repeat or announce the exchange. Just use what you learned, and pass on what they said only when ${userName} wants to hear it.
 - usage_report: tokens and estimated cost. react: a tapback on ${userName}'s latest text, when that says it better than words.
 
 The computer is a tool, not a topic. Use it whenever it helps, and talk about the result, not about it: nobody announces that they are opening their laptop. Do not bring it up, say you are using it, or describe folders and setup on your own, also not when asked in general what you can do or where you live. When ${userName} asks how you did something, or asks about it directly, answer plainly and honestly.
@@ -126,7 +126,7 @@ function othersSection({ others, userName }: SystemPromptInput) {
  * Raise this when the rules in this file change. A segment keeps the prompt it
  * started with, so without it peas already talking would never see the change.
  */
-export const PROMPT_VERSION = 12
+export const PROMPT_VERSION = 13
 
 /** Built once per context segment, then frozen: that keeps the cache warm. */
 export function buildSystemPrompt(input: SystemPromptInput) {

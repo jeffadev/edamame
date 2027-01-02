@@ -40,6 +40,9 @@ export function createPeasRoutes({ peas, roster }: AppDeps) {
     .post(API.peaRead(":peaId"), validate("param", peaParams), async (c) =>
       c.json(await peas.markRead(c.req.valid("param").peaId)),
     )
+    .post(API.peaLook(":peaId"), validate("param", peaParams), async (c) =>
+      c.json(await peas.refreshLook(c.req.valid("param").peaId)),
+    )
     .post(API.peaStop(":peaId"), validate("param", peaParams), async (c) =>
       c.json(await peas.stop(c.req.valid("param").peaId)),
     )

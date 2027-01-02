@@ -334,7 +334,7 @@ The user can read, edit, pin, add and delete memories in the UI.
 | `forget`                                                                | Delete a memory by id.                                                                                                                                                                                                                                                                                                                |
 | `routine_create` / `routine_list` / `routine_update` / `routine_delete` | Manage this pea's own routines.                                                                                                                                                                                                                                                                                                       |
 | `pea_create`                                                            | Sprout a new pea: optional `name`, `purpose`, `personality`, `intro` (what the new pea should say first). Enforces `maxPeas`.                                                                                                                                                                                                         |
-| `pea_update`                                                            | Change a pea, itself included: `pea` (its name now), and any of `name`, `tagline`, `personality`, `purpose`. The same change as on the contact card: a new name posts a note in that pea's thread, and a new name, personality or purpose starts a fresh segment. Refuses a name another pea has. Not the model, and not composting.  |
+| `pea_update`                                                            | Change a pea, itself included: `pea` (its name now), and any of `name`, `tagline`, `personality`, `purpose`, `new_look`. The same change as on the contact card: a new name posts a note in that pea's thread, and a new name, personality or purpose starts a fresh segment. Refuses a name another pea has. Not the model, and not composting.  |
 | `pea_list`                                                              | The other peas.                                                                                                                                                                                                                                                                                                                       |
 | `pea_message`                                                           | Ask another pea by name and get its answer (see below).                                                                                                                                                                                                                                                                               |
 | `text_user`                                                             | Text the user in the middle of work: a heads-up before a long job, or a quick answer to a text that came in. Also the way to text them while answering another pea, when that was asked for.                                                                                                                                          |
@@ -815,9 +815,15 @@ dropped. Do this before a release has a key.
 
 - First run: the server creates one pea automatically.
 - A pea created without a name gets one from the model: a realistic human
-  first name (varied origins, not already taken), plus a tagline, a
-  two-sentence personality, and a hue. One small JSON-only call. If it fails,
+  first name (varied origins, not already taken), plus a tagline and a
+  two-sentence personality. One small JSON-only call. If it fails,
   fall back to a built-in list so sprouting never fails.
+- The server picks the look, not the model, which has favourite colours.
+  There are twelve colours (`packages/shared/src/avatar-look.ts`), and a new pea
+  gets one no other pea has. With none free it gets the middle of the widest gap
+  between the others. Its face is the one least like theirs out of 40.
+- `POST /api/peas/:id/look` gives a pea another face and colour by the same
+  rules. Nothing else changes a look: older peas keep theirs, whatever it is.
 - The user can rename a pea to anything, any time.
 - A freshly sprouted pea sends the first message itself (a short hello in
   character). When a pea sprouts another, both threads get a system note
@@ -939,9 +945,9 @@ full of peas: cute, a little playful, never corporate.
   with each step, its output and its screenshot. No mention of where it ran.
 - **Tapbacks**: long-press or double-tap a bubble. With a mouse, a small button
   comes up beside the bubble under it.
-- **Contact card** (sheet): big avatar, editable name, tagline, personality,
-  purpose, model picker, usage (today / 7 days / all time), routines (add,
-  edit, toggle, run now), memory (digest, memories with add/edit/pin/delete,
+- **Contact card** (sheet): big avatar with a button for a new look,
+  editable name, tagline, personality, purpose, model picker, usage (today /
+  7 days / all time), routines (add, edit, toggle, run now), memory (digest, memories with add/edit/pin/delete,
   context meter), family (sprouted by / sprouts), compost.
 - **Usage** screen: totals, per-pea bars, daily chart, by model and kind.
 - **Settings**: your name, timezone, default model, the health of each CLI, and a

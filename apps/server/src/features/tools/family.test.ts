@@ -48,6 +48,16 @@ describe("pea_update", () => {
     expect([after.name, after.purpose]).toEqual(["Ida", "You sort the post."])
   })
 
+  it("gives a pea a new look, and only when asked", async () => {
+    const { t, otis, activity } = await update({ pea: "Otis", new_look: true })
+    expect(activity?.outputPreview).toBe("Changed: look.")
+    const after = await t.services.roster.get(otis.id)
+    expect(after.avatarSeed).not.toBe(otis.avatarSeed)
+    expect(after.hue).not.toBe(otis.hue)
+    const kept = await update({ pea: "Otis", new_look: false })
+    expect(kept.activity?.outputPreview).toStartWith("Say what to change")
+  })
+
   it("refuses a name another pea has", async () => {
     const { activity, names } = await update({ pea: "Otis", name: "mabel" })
     expect(activity?.outputPreview).toStartWith("Another pea is called mabel")

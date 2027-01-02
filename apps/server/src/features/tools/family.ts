@@ -48,7 +48,7 @@ export function createFamilyTools({ pea }: ToolContext, deps: ToolDeps) {
     ),
     defineTool(
       "pea_update",
-      "Change a pea: its name, tagline, personality or purpose. Works on yourself too. Give only what changes, and change only what the user asked for. A pea whose personality or purpose you change lives by the new one from its next text on.",
+      "Change a pea: its name, tagline, personality, purpose or look. Works on yourself too. Give only what changes, and change only what the user asked for. A pea whose personality or purpose you change lives by the new one from its next text on.",
       {
         pea: z
           .string()
@@ -65,14 +65,20 @@ export function createFamilyTools({ pea }: ToolContext, deps: ToolDeps) {
         tagline: z.string().trim().max(120).optional(),
         personality: z.string().trim().max(4000).optional(),
         purpose: z.string().trim().max(2000).optional(),
+        new_look: z
+          .boolean()
+          .optional()
+          .describe(
+            "true for another face and colour. They are picked for you, unlike those of the other peas",
+          ),
       },
-      async ({ pea: wanted, ...changes }) => {
+      async ({ pea: wanted, new_look: wantsLook = false, ...changes }) => {
         const all = await roster.list()
         const target = pickPea(all, wanted)
         const fields = Object.keys(changes)
-        if (fields.length === 0) {
+        if (fields.length === 0 && !wantsLook) {
           throw new BadRequestError(
-            "Say what to change: name, tagline, personality or purpose.",
+            "Say what to change: name, tagline, personality, purpose or look.",
           )
         }
         const { name } = changes
@@ -87,10 +93,18 @@ export function createFamilyTools({ pea }: ToolContext, deps: ToolDeps) {
             `Another pea is called ${name ?? ""} already. Pick another name, or rename that one first.`,
           )
         }
-        const after = await peas.update(target.id, changes)
+        const after = fields.length
+          ? await peas.update(target.id, changes)
+          : target
+        if (wantsLook) {
+          await peas.refreshLook(target.id)
+        }
         const who = target.id === pea.id ? "You are" : `${target.name} is`
         const renamed = after.name === target.name ? [] : ["name"]
-        const rest = fields.filter((field) => field !== "name")
+        const rest = [
+          ...fields.filter((field) => field !== "name"),
+          ...(wantsLook ? ["look"] : []),
+        ]
         return [
           ...renamed.map(() => `${who} now called ${after.name}.`),
           ...(rest.length ? [`Changed: ${rest.join(", ")}.`] : []),

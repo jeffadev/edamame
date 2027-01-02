@@ -1,7 +1,6 @@
+import { avatarTraits } from "@edamame/shared/avatar-traits"
 import { cn } from "cn"
 import { memo } from "react"
-
-import { avatarTraits } from "@/lib/avatar-traits"
 
 import { PeaFace } from "./pea-face"
 import { peaPalette } from "./pea-palette"
