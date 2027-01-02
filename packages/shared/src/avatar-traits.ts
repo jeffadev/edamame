@@ -1,3 +1,5 @@
+import { z } from "zod"
+
 export const EYES = ["dots", "tall", "happy", "sleepy", "wide", "wink"] as const
 export const MOUTHS = ["smile", "grin", "oh", "cat", "smirk", "tongue"] as const
 export const CHEEKS = ["blush", "freckles", "round"] as const
@@ -11,25 +13,36 @@ export const TOPPERS = [
   "hood",
 ] as const
 export const EXTRAS = ["none", "glasses", "brows"] as const
+export const MAX_TILT = 7
+export const MIN_EYE_GAP = 12
+export const MAX_EYE_GAP = 17
+export const MIN_EYE_Y = 53
+export const MAX_EYE_Y = 57
 
-export interface AvatarTraits {
-  eyes: (typeof EYES)[number]
-  mouth: (typeof MOUTHS)[number]
-  cheeks: (typeof CHEEKS)[number]
-  topper: (typeof TOPPERS)[number]
-  extra: (typeof EXTRAS)[number]
+export const avatarTraitsSchema = z.strictObject({
+  eyes: z.enum(EYES),
+  mouth: z.enum(MOUTHS),
+  cheeks: z.enum(CHEEKS),
+  topper: z.enum(TOPPERS),
+  extra: z.enum(EXTRAS),
   /** Degrees. */
-  tilt: number
+  tilt: z.number().int().min(-MAX_TILT).max(MAX_TILT),
   /** Half the distance between the eyes, in a 100-wide drawing. */
-  eyeGap: number
+  eyeGap: z.number().int().min(MIN_EYE_GAP).max(MAX_EYE_GAP),
   /** Vertical centre of the eyes. */
-  eyeY: number
-}
+  eyeY: z.number().int().min(MIN_EYE_Y).max(MAX_EYE_Y),
+})
+export type AvatarTraits = z.infer<typeof avatarTraitsSchema>
 
 const FNV_OFFSET = 0x811c9dc5
 const FNV_PRIME = 0x01000193
 const TWO_32 = 4_294_967_296
-const MAX_TILT = 7
+const CUSTOM_PREFIX = "custom-v1:"
+
+/** A chosen face fits in the same column as the seeds we draw at random. */
+export function customSeed(traits: AvatarTraits) {
+  return CUSTOM_PREFIX + JSON.stringify(avatarTraitsSchema.parse(traits))
+}
 
 /** FNV-1a: tiny, stable, and spreads short seeds well. */
 function hashSeed(seed: string) {
@@ -56,6 +69,15 @@ function createRandom(seed: number) {
  * of the design: changing it gives every pea a new face.
  */
 export function avatarTraits(seed: string): AvatarTraits {
+  if (seed.startsWith(CUSTOM_PREFIX)) {
+    try {
+      return avatarTraitsSchema.parse(
+        JSON.parse(seed.slice(CUSTOM_PREFIX.length)),
+      )
+    } catch {
+      // An unreadable seed still gets a stable face.
+    }
+  }
   const random = createRandom(hashSeed(seed))
   function pick<T>(options: readonly [T, ...T[]]): T {
     return options[Math.floor(random() * options.length)] ?? options[0]
@@ -68,7 +90,7 @@ export function avatarTraits(seed: string): AvatarTraits {
     // Mostly bare-faced, so glasses stay special.
     extra: random() < 0.6 ? "none" : pick(["glasses", "brows"]),
     tilt: Math.round((random() * 2 - 1) * MAX_TILT),
-    eyeGap: 12 + Math.round(random() * 5),
-    eyeY: 53 + Math.round(random() * 4),
+    eyeGap: MIN_EYE_GAP + Math.round(random() * (MAX_EYE_GAP - MIN_EYE_GAP)),
+    eyeY: MIN_EYE_Y + Math.round(random() * (MAX_EYE_Y - MIN_EYE_Y)),
   }
 }

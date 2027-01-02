@@ -167,11 +167,10 @@ function Extra({ traits, palette }: FaceProps) {
   return null
 }
 
-export function PeaFace({ traits, palette }: FaceProps) {
+function Eyes({ traits, palette }: FaceProps) {
   const { eyeGap, eyeY, eyes } = traits
   return (
     <>
-      <Cheeks traits={traits} palette={palette} />
       <Eye
         x={CENTER - eyeGap}
         y={eyeY}
@@ -180,8 +179,47 @@ export function PeaFace({ traits, palette }: FaceProps) {
         ink={palette.ink}
       />
       <Eye x={CENTER + eyeGap} y={eyeY} kind={eyes} isRight ink={palette.ink} />
+    </>
+  )
+}
+
+/** Close-ups in the picker use the same strokes as the finished pea. */
+export function FaceSample({
+  part,
+  traits,
+  palette,
+}: FaceProps & { part: "eyes" | "mouth" | "cheeks" | "extra" }) {
+  const props = { palette, traits: { ...traits, eyeY: 50, eyeGap: 14 } }
+  switch (part) {
+    case "eyes":
+      return <Eyes {...props} />
+    case "mouth":
+      return <Mouth {...props} y={47} />
+    case "cheeks":
+      return (
+        <>
+          <Cheeks {...props} />
+          <Eyes {...props} />
+          <Mouth {...props} y={61} />
+        </>
+      )
+    case "extra":
+      return (
+        <>
+          <Eyes {...props} />
+          <Extra {...props} />
+        </>
+      )
+  }
+}
+
+export function PeaFace({ traits, palette }: FaceProps) {
+  return (
+    <>
+      <Cheeks traits={traits} palette={palette} />
+      <Eyes traits={traits} palette={palette} />
       <Extra traits={traits} palette={palette} />
-      <Mouth y={eyeY + 11} traits={traits} palette={palette} />
+      <Mouth y={traits.eyeY + 11} traits={traits} palette={palette} />
     </>
   )
 }

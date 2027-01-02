@@ -1,9 +1,29 @@
-import { avatarTraits } from "./avatar-traits.ts"
+import { z } from "zod"
+
+import {
+  avatarTraits,
+  avatarTraitsSchema,
+  customSeed,
+} from "./avatar-traits.ts"
+import { peaSchema } from "./peas.ts"
 
 /** The two stored values a pea is drawn from. */
 export interface Look {
   avatarSeed: string
   hue: number
+}
+
+export const lookInputSchema = z.strictObject({
+  hue: peaSchema.shape.hue,
+  traits: avatarTraitsSchema,
+})
+export type LookInput = z.infer<typeof lookInputSchema>
+
+/** Keep the original seed when only the colour changed. */
+export function customLook(current: Look, input: LookInput): Look {
+  const seed = customSeed(input.traits)
+  const sameFace = seed === customSeed(avatarTraits(current.avatarSeed))
+  return { avatarSeed: sameFace ? current.avatarSeed : seed, hue: input.hue }
 }
 
 /**
