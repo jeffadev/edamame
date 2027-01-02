@@ -5,7 +5,7 @@ import {
   type UpdateStatus,
 } from "@edamame/shared/updates"
 
-import { ConflictError } from "../../lib/errors"
+import { AppError, ConflictError } from "../../lib/errors"
 import type { EventBus } from "../../lib/event-bus"
 import { errorMessage } from "../../lib/text"
 import type { ReportProblem } from "../diagnostics/problem"
@@ -50,21 +50,28 @@ export function createUpdateService(deps: UpdateDeps) {
     bus.publish({ type: "update.status", update: status() })
   }
 
+  async function compare(find: FindLatest, { version }: Installed) {
+    const found = await find()
+    const newer = found && isNewer(found.version, version) ? found : null
+    if (newer?.version !== latest?.version) {
+      latest = newer
+      announce()
+    }
+  }
+
+  function warn(error: unknown) {
+    console.warn("Could not look for a newer edamame:", errorMessage(error))
+  }
+
   /** Never throws: being offline is no problem, the next look finds it. */
   async function look() {
     if (!findLatest || !installed) {
       return
     }
     try {
-      const found = await findLatest()
-      const newer =
-        found && isNewer(found.version, installed.version) ? found : null
-      if (newer?.version !== latest?.version) {
-        latest = newer
-        announce()
-      }
+      await compare(findLatest, installed)
     } catch (error) {
-      console.warn("Could not look for a newer edamame:", errorMessage(error))
+      warn(error)
     }
   }
 
@@ -92,6 +99,27 @@ export function createUpdateService(deps: UpdateDeps) {
   return {
     status,
     look,
+
+    /** Looks now because somebody asked, so it says when it cannot. */
+    async check(): Promise<UpdateStatus> {
+      if (!findLatest) {
+        throw new ConflictError("Looking for updates is turned off here")
+      }
+      if (!installed) {
+        throw new ConflictError("This edamame does not know its own version")
+      }
+      try {
+        await compare(findLatest, installed)
+      } catch (error) {
+        warn(error)
+        throw new AppError(
+          502,
+          "BAD_GATEWAY",
+          "GitHub did not say whether there is an update. Try again later.",
+        )
+      }
+      return status()
+    },
 
     start() {
       if (!findLatest || !installed || timers.length > 0) {

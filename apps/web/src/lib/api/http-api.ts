@@ -142,6 +142,8 @@ export const httpApi: EdamameApi = {
   reportProblem: (body) => requestVoid(API.problems, { method: "POST", body }),
 
   update: () => request(updateStatusSchema, API.update),
+  checkForUpdate: () =>
+    request(updateStatusSchema, API.updateCheck, { method: "POST" }),
   installUpdate: () =>
     request(updateStatusSchema, API.updateInstall, { method: "POST" }),
 

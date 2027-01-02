@@ -1,5 +1,5 @@
 import { USER_NAME_MAX } from "@edamame/shared/settings"
-import { useMemo, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 
 import { BrainSelect } from "@/components/brain-select"
 import { FieldRow, RowInput, RowSelect } from "@/components/field-rows"
@@ -16,7 +16,12 @@ import { KeychainRow } from "./keychain-row"
 import { ProblemsGroup } from "./problems-group"
 import { saveSettings } from "./save-settings"
 
-export function SettingsScreen() {
+interface SettingsScreenProps {
+  /** The row that looks for updates. */
+  updates?: ReactNode
+}
+
+export function SettingsScreen({ updates }: SettingsScreenProps) {
   const settings = useLive((state) => state.settings)
   const brains = useBrains(settings?.defaultModel)
   const clis = useLive((state) => state.clis)
@@ -75,6 +80,7 @@ export function SettingsScreen() {
       <CliHealthGroup clis={clis} />
       <BehindTheScenes />
       <ProblemsGroup settings={settings} />
+      {updates}
       {authRequired && (
         <Group>
           <Row

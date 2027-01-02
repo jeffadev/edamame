@@ -133,6 +133,8 @@ export interface EdamameApi {
 
   /** Whether a newer edamame is out. */
   update: () => Promise<UpdateStatus>
+  /** Has the server ask GitHub now. Fails when it cannot. */
+  checkForUpdate: () => Promise<UpdateStatus>
   /** Answers at once; the server restarts when the release is in. */
   installUpdate: () => Promise<UpdateStatus>
 

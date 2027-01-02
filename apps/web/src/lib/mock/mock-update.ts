@@ -5,7 +5,7 @@ import type { MockWorld } from "./world"
 /** Long enough to read what the sheet says meanwhile. */
 const INSTALL_MS = 4000
 
-type Handlers = Pick<EdamameApi, "update" | "installUpdate">
+type Handlers = Pick<EdamameApi, "update" | "checkForUpdate" | "installUpdate">
 
 export function updateHandlers(
   world: MockWorld,
@@ -13,6 +13,7 @@ export function updateHandlers(
 ): Handlers {
   return {
     update: () => respond(() => world.update),
+    checkForUpdate: () => respond(() => world.update),
     installUpdate: () =>
       respond(() => {
         const { latest } = world.update

@@ -62,6 +62,7 @@ export const API = {
   problems: "/api/problems",
 
   update: "/api/update", // GET -> UpdateStatus
+  updateCheck: "/api/update/check", // POST -> UpdateStatus, after asking GitHub now
   // POST -> UpdateStatus ("installing"). The server restarts once it is in.
   updateInstall: "/api/update/install",
 

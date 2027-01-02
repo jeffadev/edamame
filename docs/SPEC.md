@@ -899,10 +899,11 @@ HTTP. Releases live in `~/.local/share/edamame/releases`, state in
 - **Newer releases** are found by the server (`features/updates`): half a
   minute after it starts and every six hours it asks GitHub for the latest
   release of `EDAMAME_REPO`, a request that says nothing about this install.
-  `EDAMAME_UPDATE_CHECK=off` stops that. What runs is known from the `VERSION`
-  file of a release, or from `.deployed-version`, which `deploy.sh` writes with
-  `git describe`; a clone that was never deployed is no version at all and is
-  offered nothing. `Bootstrap.update` and the `update.status` event carry the
+  `POST /api/update/check` asks right away, and unlike the others it answers with
+  an error when GitHub cannot be asked. `EDAMAME_UPDATE_CHECK=off` stops both.
+  What runs is known from the `VERSION` file of a release, or from
+  `.deployed-version`, which `deploy.sh` writes with `git describe`; a clone that
+  was never deployed is no version at all and is offered nothing. `Bootstrap.update` and the `update.status` event carry the
   `UpdateStatus`: `current`, `latest` (only when newer), `canInstall`, `state`.
 - **Updating from the app.** `POST /api/update/install` runs `edamame update`,
   the same command as by hand, and answers at once with `installing`. The
@@ -997,6 +998,8 @@ full of peas: cute, a little playful, never corporate.
   are kept in the tab's session storage, so a refresh loses nothing typed.
   While the server is away the event stream retries and, on a cold start, so
   does the first load.
+- **Check for updates** in Settings asks at once instead of waiting for the next
+  look. It says when there is nothing newer, and opens the same sheet when there is.
 - **A newer release** shows as a round button in the bottom right corner of the
   list of peas (`features/updates`), and only then. It opens a sheet with the
   new version, the one that runs, a link to what is new, and **Update**; where

@@ -160,9 +160,10 @@ not come back, look there, then try `edamame status`, `edamame start` and
 `edamame update`. Updating from the app on a Mac is new and was written without a
 Mac to try it on.
 
-To know, edamame asks GitHub for the latest release a few times a day. The
-request carries nothing about the install. `EDAMAME_UPDATE_CHECK=off` in the
-[settings](#settings) stops it, and with it the button.
+To know, edamame asks GitHub for the latest release a few times a day. **Check for
+updates** in the app's settings asks right away. The request carries nothing about
+the install. `EDAMAME_UPDATE_CHECK=off` in the [settings](#settings) stops both,
+and with them the button.
 
 ## Without Tailscale
 

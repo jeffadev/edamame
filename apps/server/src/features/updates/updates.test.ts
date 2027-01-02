@@ -173,6 +173,30 @@ describe("updates", () => {
     expect((await status()).latest).toEqual(RELEASE)
   })
 
+  it("looks right away when asked, and tells every open page", async () => {
+    const { t, found, statuses } = await setup({ latest: null })
+    const upToDate = await t.call("POST", API.updateCheck)
+    expect(upToDate.status).toBe(200)
+    expect(await upToDate.json()).toMatchObject({ latest: null })
+    found.latest = RELEASE
+    const newer = await t.call("POST", API.updateCheck)
+    expect(await newer.json()).toMatchObject({ latest: RELEASE })
+    expect(statuses()).toEqual(["idle"])
+  })
+
+  it("says so when it was asked to look and cannot", async () => {
+    const { t, found, status } = await setup()
+    await t.services.updates.look()
+    found.isOffline = true
+    const offline = await t.call("POST", API.updateCheck)
+    expect(offline.status).toBe(502)
+    expect(await offline.text()).toContain("GitHub did not say")
+    expect((await status()).latest).toEqual(RELEASE)
+
+    const off = await createTestApp()
+    expect((await off.call("POST", API.updateCheck)).status).toBe(409)
+  })
+
   it("installs once, however often it is asked", async () => {
     const done = Promise.withResolvers<number>()
     const { t, found, status, statuses } = await setup({
