@@ -1,16 +1,13 @@
 import type { Attachment } from "@edamame/shared/thread"
-import { ChevronLeft, Download } from "lucide-react"
 import { useEffect, useState } from "react"
 
-import { ICON_BUTTON } from "@/components/control-styles"
 import { EmptyState } from "@/components/empty-state"
-import { Hint } from "@/components/hint"
 import { LoadingPeas } from "@/components/loading-peas"
-import { TopDialog } from "@/components/top-dialog"
 import { Button } from "@/components/ui/button"
-import { fileSize } from "@/lib/format"
 
+import { AttachmentDialog } from "./attachment-dialog"
 import { previewKind, readDocument } from "./attachment-preview"
+import { FileDownload } from "./file-download"
 import { ZoomableImage } from "./zoomable-image"
 
 interface AttachmentViewerProps {
@@ -22,38 +19,14 @@ export function AttachmentViewer({ file, onClose }: AttachmentViewerProps) {
   const kind = previewKind(file)
   const [attempt, setAttempt] = useState(0)
   return (
-    <TopDialog
+    <AttachmentDialog
+      file={file}
       label={file.name}
+      backLabel="Back to chat"
       onClose={onClose}
-      className="pr-[env(safe-area-inset-right)] pb-(--safe-bottom) pl-[env(safe-area-inset-left)]"
+      isStaticPreview={kind === "html"}
+      action={<FileDownload file={file} />}
     >
-      <header className="flex shrink-0 items-center gap-2 border-b bg-bar px-2 pt-[calc(var(--safe-top)+0.5rem)] pb-2">
-        <button
-          type="button"
-          aria-label="Back to chat"
-          className={ICON_BUTTON}
-          onClick={onClose}
-        >
-          <ChevronLeft className="size-8" />
-        </button>
-        <div className="min-w-0 flex-1 text-center">
-          <h2 className="truncate text-[15px] font-semibold">{file.name}</h2>
-          <p className="text-[13px] text-muted-foreground">
-            {kind === "html" && "Static preview · "}
-            {fileSize(file.size)}
-          </p>
-        </div>
-        <Hint text="Download">
-          <a
-            href={file.url}
-            download={file.name}
-            aria-label={`Download ${file.name}`}
-            className={ICON_BUTTON}
-          >
-            <Download className="size-5.5" />
-          </a>
-        </Hint>
-      </header>
       <Preview
         key={attempt}
         file={file}
@@ -62,7 +35,7 @@ export function AttachmentViewer({ file, onClose }: AttachmentViewerProps) {
           setAttempt(attempt + 1)
         }}
       />
-    </TopDialog>
+    </AttachmentDialog>
   )
 }
 
@@ -117,11 +90,11 @@ function Preview({ file, kind, onRetry }: PreviewProps) {
               </Button>
             }
           >
-            Try again or download the original file.
+            Try again or save the original file.
           </EmptyState>
         ) : (
           <EmptyState title="No preview available">
-            Tap the download button above to open this file on your device.
+            Use the button at the top right to save this file.
           </EmptyState>
         )}
       </div>

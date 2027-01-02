@@ -30,6 +30,17 @@ describe("attachment previews", () => {
     expect(previewKind({ ...FILE, mime: "application/json" })).toBe("text")
   })
 
+  it("reads chess games as text by type or filename within the document limit", () => {
+    expect(previewKind({ ...FILE, mime: "application/x-chess-pgn" })).toBe(
+      "text",
+    )
+    expect(previewKind({ ...FILE, name: "Game.PGN", size: LIMIT })).toBe("text")
+    expect(previewKind({ ...FILE, name: "game.pgn.zip" })).toBeNull()
+    expect(
+      previewKind({ ...FILE, name: "game.pgn", size: LIMIT + 1 }),
+    ).toBeNull()
+  })
+
   it("takes only server-identified pictures into the image viewer", () => {
     expect(previewKind({ ...FILE, mime: "image/png" })).toBeNull()
     expect(previewKind({ ...FILE, mime: "image/svg+xml" })).toBeNull()

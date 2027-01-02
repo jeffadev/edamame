@@ -35,12 +35,21 @@ const NOTES: Attachment = {
   mime: "text/plain",
   url: "/api/attachments/4",
 }
+const GAME: Attachment = {
+  ...REPORT,
+  id: "5",
+  name: "Game.PGN",
+  mime: "application/octet-stream",
+  url: "/api/attachments/5",
+}
 
 function show() {
   const user = userEvent.setup()
   const request = vi.fn<typeof fetch>()
   vi.stubGlobal("fetch", request)
-  render(<BubbleAttachments attachments={[PICTURE, REPORT, ARCHIVE, NOTES]} />)
+  render(
+    <BubbleAttachments attachments={[PICTURE, REPORT, ARCHIVE, NOTES, GAME]} />,
+  )
 
   async function open(file: Attachment) {
     const trigger = screen.getByRole("button", { name: `Open ${file.name}` })
@@ -126,6 +135,19 @@ describe("BubbleAttachments", () => {
     const { dialog } = await open(NOTES)
     expect(await within(dialog).findByText(markup)).toBeVisible()
     expect(dialog.querySelector("iframe")).toBeNull()
+  })
+
+  it("keeps a chess game in the thread with the moves intact and a way back", async () => {
+    const { user, request, open } = show()
+    const game = '[Site "Café"]\n\n1. e4 e5 {<b>Open game</b>} *\n'
+    request.mockResolvedValueOnce(new Response(game))
+    const { dialog, back, trigger } = await open(GAME)
+    const moves = await within(dialog).findByText(/1\. e4 e5/)
+    expect(moves.textContent).toBe(game)
+    expect(moves.childElementCount).toBe(0)
+    await user.click(back)
+    expect(dialog).not.toBeInTheDocument()
+    expect(trigger).toBeVisible()
   })
 
   it("keeps Back available on failure and cancels a retry on close", async () => {
