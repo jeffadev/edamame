@@ -77,7 +77,6 @@ describe("BubbleAttachments", () => {
 
   it("keeps the thread in place while zooming and returning from a picture", async () => {
     const { user, open } = show()
-    expect(screen.queryByRole("link")).not.toBeInTheDocument()
     const { trigger, dialog, back } = await open(PICTURE)
     expect(within(dialog).getByRole("img")).toHaveAttribute("src", PICTURE.url)
     await user.click(screen.getByRole("button", { name: "Zoom in" }))
@@ -144,11 +143,24 @@ describe("BubbleAttachments", () => {
     expect(dialog).not.toBeInTheDocument()
   })
 
-  it("keeps download and Back available for a file it cannot preview", async () => {
-    const { user, request, open } = show()
-    const { dialog, back } = await open(ARCHIVE)
+  it("downloads a file it cannot preview in one tap", () => {
+    const { request } = show()
+    const link = screen.getByRole("link", { name: `Download ${ARCHIVE.name}` })
+    expect(link).toHaveAttribute("href", ARCHIVE.url)
+    expect(link).toHaveAttribute("download", ARCHIVE.name)
+    expect(
+      screen.queryByRole("button", { name: `Open ${ARCHIVE.name}` }),
+    ).toBeNull()
     expect(request).not.toHaveBeenCalled()
-    expect(dialog.querySelector("iframe")).toBeNull()
+  })
+
+  it("keeps download and Back available for a file with nothing to show", async () => {
+    const { user, request, open } = show()
+    request.mockResolvedValueOnce(new Response(" "))
+    const { dialog, back } = await open(NOTES)
+    expect(
+      await within(dialog).findByText("No preview available"),
+    ).toBeVisible()
     await user.click(back)
     expect(dialog).not.toBeInTheDocument()
   })
