@@ -50,11 +50,13 @@ describe("trackKeyboard", () => {
     vi.stubGlobal("visualViewport", viewport)
     vi.stubGlobal("innerHeight", PAGE_HEIGHT)
     vi.stubGlobal("scrollTo", scrollTo)
+    vi.spyOn(root, "clientHeight", "get").mockReturnValue(PAGE_HEIGHT)
     trackKeyboard()
   })
 
   afterEach(() => {
     change({ height: PAGE_HEIGHT, offsetTop: 0, scale: 1 })
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
     scrollTo.mockReset()
   })
@@ -66,6 +68,22 @@ describe("trackKeyboard", () => {
     expect(root.dataset.keyboard).toBe("open")
 
     change({ height: PAGE_HEIGHT })
+    expect(root.style.getPropertyValue("--app-height")).toBe("")
+    expect(root.style.getPropertyValue("--keyboard-inset")).toBe("")
+    expect(root.dataset.keyboard).toBeUndefined()
+  })
+
+  it("makes room even when iOS reports a smaller innerHeight during resize", () => {
+    vi.stubGlobal("innerHeight", 260)
+    change({ height: 260 })
+    expect(root.style.getPropertyValue("--app-height")).toBe("260px")
+    expect(root.style.getPropertyValue("--keyboard-inset")).toBe("300px")
+  })
+
+  it("doesn't make room twice when the page itself shrinks", () => {
+    vi.spyOn(root, "clientHeight", "get").mockReturnValue(260)
+    vi.stubGlobal("innerHeight", 260)
+    change({ height: 260 })
     expect(root.style.getPropertyValue("--app-height")).toBe("")
     expect(root.style.getPropertyValue("--keyboard-inset")).toBe("")
     expect(root.dataset.keyboard).toBeUndefined()

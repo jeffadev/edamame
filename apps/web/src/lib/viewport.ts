@@ -31,7 +31,9 @@ export function trackKeyboard() {
   }
   const update = () => {
     const root = document.documentElement
-    const space = spaceAboveKeyboard(viewport, window.innerHeight)
+    // During the resize iOS can report only the space above the keyboard as
+    // innerHeight. The root still measures the full page the chat sits in.
+    const space = spaceAboveKeyboard(viewport, root.clientHeight)
     if (space) {
       root.style.setProperty("--app-height", `${String(space.height)}px`)
       root.style.setProperty("--keyboard-inset", `${String(space.below)}px`)
