@@ -27,7 +27,8 @@ export function ThreadHeader({ pea, onOpenCard, ref }: ThreadHeaderProps) {
   return (
     <header
       ref={ref}
-      className="absolute inset-x-0 top-0 z-10 flex justify-center border-b blur-bar pt-(--safe-top)"
+      // In landscape the keyboard can leave no room between the bars.
+      className="absolute inset-x-0 top-0 z-10 flex justify-center border-b blur-bar pt-(--safe-top) [@container(height<12rem)]:hidden"
     >
       <Link
         to="/"

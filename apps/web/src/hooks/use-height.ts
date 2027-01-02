@@ -14,7 +14,8 @@ export function useHeight<T extends HTMLElement>(initial: number) {
     }
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(element)
+    // The safe area can change just the padding when the keyboard opens.
+    observer.observe(element, { box: "border-box" })
     return () => {
       observer.disconnect()
     }

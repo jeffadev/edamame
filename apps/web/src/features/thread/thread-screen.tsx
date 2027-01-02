@@ -80,7 +80,10 @@ export function ThreadScreen({ pea, at, onOpenCard }: ThreadScreenProps) {
   })
 
   return (
-    <section aria-label={`Chat with ${pea.name}`} className="relative h-full">
+    <section
+      aria-label={`Chat with ${pea.name}`}
+      className="relative h-full pointer-coarse:has-[textarea:focus]:@container-size"
+    >
       <ThreadHeader ref={headerRef} pea={pea} onOpenCard={onOpenCard} />
       <div
         ref={scrollerRef}

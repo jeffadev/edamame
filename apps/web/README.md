@@ -45,6 +45,7 @@ origin. Screens have real addresses (`/p/<peaId>`, `/usage`,
 
 ```sh
 bun run check                  # types, lint, format, tests
+bun scripts/check-keyboard.ts  # needs dev:mock running; checks phone chat layout
 bun scripts/screenshots.ts     # needs dev:mock running; writes screenshots/
 bun scripts/screenshots.ts --settings   # only settings, keychain, sign-in
 bun scripts/screenshots.ts --update     # only the update button and its sheets

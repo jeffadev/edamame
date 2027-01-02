@@ -117,7 +117,7 @@ export function Composer({ pea, onSent, ref }: ComposerProps) {
               onKeyDown={onKeyDown}
               onPaste={onPaste}
               enterKeyHint={returnSends() ? "send" : "enter"}
-              className="max-h-36 min-w-0 flex-1 resize-none bg-transparent pt-[7px] pb-1 pl-3.5 text-[17px] leading-[22px] outline-none placeholder:text-muted-foreground"
+              className="max-h-36 min-w-0 flex-1 resize-none bg-transparent pt-[7px] pb-1 pl-3.5 text-[17px] leading-[22px] outline-none placeholder:text-muted-foreground pointer-coarse:max-h-[clamp(2.25rem,calc(var(--app-height)-var(--safe-top)-10rem),9rem)]"
             />
             {canStop && (
               <Hint text={`Stop ${pea.name}`} side="top">
