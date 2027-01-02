@@ -78,6 +78,8 @@ export function usePinnedScroll({
     const observer = new ResizeObserver((entries) => {
       if (isPinned.current) {
         scroller.scrollTop = scroller.scrollHeight
+        // The scroll event can arrive after another resize.
+        lastTop.current = scroller.scrollTop
       }
       if (entries.some((entry) => entry.target === scroller)) {
         showFocusedField(inner)
@@ -85,7 +87,8 @@ export function usePinnedScroll({
       before.current.height = scroller.scrollHeight
     })
     observer.observe(scroller)
-    observer.observe(inner)
+    // A taller composer adds padding below the messages.
+    observer.observe(inner, { box: "border-box" })
     return () => {
       observer.disconnect()
     }
@@ -96,18 +99,21 @@ export function usePinnedScroll({
     if (!scroller) {
       return
     }
-    const distance =
-      scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
-    // Content growing below also puts distance under you: only scrolling up
-    // means you've left the end.
+    const { scrollHeight, scrollTop, clientHeight } = scroller
+    const distance = scrollHeight - scrollTop - clientHeight
+    // Turning the phone can shorten the thread and push scrollTop back before
+    // the resize observer runs. Only scrolling up leaves the end.
     if (distance < PINNED_DISTANCE) {
       isPinned.current = true
-    } else if (scroller.scrollTop < lastTop.current) {
+    } else if (
+      scrollTop < lastTop.current &&
+      scrollHeight >= before.current.height
+    ) {
       isPinned.current = false
     }
-    lastTop.current = scroller.scrollTop
+    lastTop.current = scrollTop
     setIsFarUp(distance > JUMP_BUTTON_DISTANCE)
-    if (scroller.scrollTop < LOAD_AHEAD) {
+    if (scrollTop < LOAD_AHEAD) {
       onNearTop()
     }
   }, [onNearTop])
