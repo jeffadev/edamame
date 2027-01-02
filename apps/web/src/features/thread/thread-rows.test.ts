@@ -185,7 +185,8 @@ describe("asking for something", () => {
 
 describe("outgoing messages", () => {
   const entry = {
-    localId: "local-1",
+    localId: 1,
+    afterSeq: 1,
     text: "hi",
     attachments: [],
     createdAt: NOON + 5000,
@@ -198,6 +199,27 @@ describe("outgoing messages", () => {
     expect(bubbles.map((row) => [row.isLast, row.isDelivered])).toEqual([
       [false, false],
       [true, false],
+    ])
+  })
+
+  it("keeps failures in order before the first confirmed message", () => {
+    const first = { ...entry, status: "failed" as const, afterSeq: 0 }
+    const second = { ...first, localId: 2 }
+    const rows = buildThreadRows([you(7)], [first, second])
+    const bubbles = rows.filter((row) => row.type === "bubble")
+    expect(bubbles.map((row) => row.key)).toEqual(["local-1", "local-2", "m7"])
+    expect(bubbles[1]).toMatchObject({ seq: null, isLast: true })
+    expect(bubbles[2]).toMatchObject({ isFirst: true, isDelivered: true })
+  })
+
+  it("splits activities around an unsent message even across a gap in history", () => {
+    const failed = { ...entry, status: "failed" as const, afterSeq: 3 }
+    const rows = buildThreadRows([activity(2), activity(5)], [failed])
+    expect(rows.map((row) => row.key)).toEqual([
+      "time-a2",
+      "a2",
+      "local-1",
+      "a5",
     ])
   })
 })

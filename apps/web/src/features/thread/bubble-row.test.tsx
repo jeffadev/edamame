@@ -44,7 +44,8 @@ describe("BubbleRow", () => {
 
   it("has nothing to react to until the message is sent", () => {
     show({
-      localId: "a",
+      localId: 1,
+      afterSeq: 0,
       text: said.text,
       attachments: [],
       createdAt: said.createdAt,

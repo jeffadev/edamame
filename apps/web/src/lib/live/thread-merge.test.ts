@@ -79,7 +79,8 @@ describe("loading pages", () => {
 describe("the outbox", () => {
   const sent = message(1, { role: "user", text: "hey" })
   const entry = {
-    localId: "local-1",
+    localId: 1,
+    afterSeq: 0,
     text: "hey",
     attachments: [],
     createdAt: sent.message.createdAt,
@@ -87,8 +88,10 @@ describe("the outbox", () => {
   }
 
   it("swaps one placeholder for the real message", () => {
-    const twin = { ...entry, localId: "local-2" }
-    expect(settleOutbox([entry, twin], sent)).toEqual([twin])
+    const twin = { ...entry, localId: 2 }
+    const rest = settleOutbox([entry, twin], sent)
+    expect(rest).toEqual([{ ...twin, afterSeq: sent.seq }])
+    expect(settleOutbox(rest, sent)).toEqual(rest)
   })
 
   it("leaves failed messages and other people's alone", () => {

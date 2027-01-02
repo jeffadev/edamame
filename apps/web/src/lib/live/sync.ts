@@ -58,11 +58,23 @@ export async function loadLatest(peaId: string) {
   const page = await api().thread(peaId)
   useLive.setState((state) => {
     const thread = state.threads[peaId]
-    return thread
-      ? {
-          threads: { ...state.threads, [peaId]: mergeLatestPage(thread, page) },
-        }
-      : {}
+    if (!thread) {
+      return {}
+    }
+    const threads = { ...state.threads, [peaId]: mergeLatestPage(thread, page) }
+    const entries = state.outbox[peaId]
+    if (thread.loaded || !entries?.length) {
+      return { threads }
+    }
+    // A text sent before history arrived follows that history, but precedes
+    // anything that came in live while we were waiting.
+    const firstLive = thread.items[0]?.seq ?? Infinity
+    const afterSeq =
+      page.items.findLast((item) => item.seq < firstLive)?.seq ?? 0
+    const placed = entries.map((entry) =>
+      entry.afterSeq === null ? { ...entry, afterSeq } : entry,
+    )
+    return { threads, outbox: { ...state.outbox, [peaId]: placed } }
   })
 }
 
