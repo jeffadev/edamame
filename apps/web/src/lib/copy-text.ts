@@ -13,8 +13,8 @@ export async function copyText(text: string) {
   area.readOnly = true
   area.style.position = "fixed"
   area.style.opacity = "0"
-  // Nothing outside an open modal dialog can be selected.
-  const modal = document.querySelector("dialog:modal")
+  // Only the innermost modal can select text, e.g. Share over a file preview.
+  const modal = document.querySelector("dialog:modal:not(:has(dialog:modal))")
   ;(modal ?? document.body).append(area)
   area.select()
   // Deprecated, but the only way without HTTPS.

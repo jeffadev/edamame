@@ -8,6 +8,7 @@ import { fileSize } from "@/lib/format"
 
 import { previewKind } from "./attachment-preview"
 import { AttachmentViewer } from "./attachment-viewer"
+import { FileDownload } from "./file-download"
 
 interface BubbleAttachmentsProps {
   attachments: Attachment[]
@@ -34,7 +35,7 @@ function FileLabel({ file }: { file: Attachment }) {
 
 /**
  * A home-screen app has no browser controls to get back from a raw file, so
- * what we can show opens over the thread. Anything else downloads right away.
+ * what we can show opens over the thread. Other files go straight to save.
  */
 export function BubbleAttachments({ attachments }: BubbleAttachmentsProps) {
   const [viewed, setViewed] = useState<Attachment | null>(null)
@@ -42,15 +43,9 @@ export function BubbleAttachments({ attachments }: BubbleAttachmentsProps) {
     <>
       {attachments.map((file) =>
         previewKind(file) === null ? (
-          <a
-            key={file.id}
-            href={file.url}
-            download={file.name}
-            aria-label={`Download ${file.name}`}
-            className={FILE_CHIP}
-          >
+          <FileDownload key={file.id} file={file} className={FILE_CHIP}>
             <FileLabel file={file} />
-          </a>
+          </FileDownload>
         ) : (
           <button
             key={file.id}

@@ -45,6 +45,8 @@ export function TopDialog({
       onCancel={(event) => {
         // Closing is the parent's to do, by unmounting this.
         event.preventDefault()
+        // React also sends cancel to an open dialog underneath this one.
+        event.stopPropagation()
         if (closesOnEscape) {
           onClose()
         }

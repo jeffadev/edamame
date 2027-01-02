@@ -957,13 +957,14 @@ full of peas: cute, a little playful, never corporate.
   attach, text field, round send button; stop button while a turn runs.
   User bubbles are edamame green; pea bubbles are dark grey. Light markdown
   in bubbles (bold, italics, links, inline code, code blocks, lists).
-- **Attachments** we can preview open over the thread when tapped. Other files,
-  such as PDFs and archives, download right away. The back
-  arrow and the download button stay above the preview, even on a phone with
-  no browser controls. Tap a picture to zoom in or fit it to the screen.
-  Text, JSON and HTML files up to 2 MiB get a document preview. HTML is a
-  static, sanitised copy in a sandbox with no scripts or network access.
-  The original file is always available to download.
+- **Attachments** open over the thread with a back arrow and a button to
+  save the original. Tap a picture to zoom in or fit it to the screen.
+  Text, JSON, chess games (PGN) and HTML files up to 2 MiB get a document
+  preview. HTML is a static, sanitised copy in a sandbox with no scripts or
+  network access. Files without a preview, such as PDFs and archives,
+  download in one tap. On an iPhone or iPad launched from the Home Screen,
+  saving a file uses the share sheet so the file cannot replace the chat.
+  If sharing is unavailable, you can copy the file link to open in Safari.
 - **Activities**: consecutive tool calls collapse into one quiet line between
   bubbles ("ran 3 commands ›", "used the computer ›"); tapping opens a sheet
   with each step, its output and its screenshot. No mention of where it ran.

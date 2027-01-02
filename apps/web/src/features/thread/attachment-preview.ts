@@ -13,6 +13,10 @@ export function previewKind(file: Attachment) {
     return null
   }
   const mime = file.mime.split(";")[0]?.trim().toLowerCase()
+  // A pea's PGN gets a chess-specific MIME type. Some uploads get none.
+  if (mime === "application/x-chess-pgn" || /\.pgn$/i.test(file.name)) {
+    return "text"
+  }
   if (mime === "text/html" || /\.html?$/i.test(file.name)) {
     return "html"
   }
@@ -22,11 +26,7 @@ export function previewKind(file: Attachment) {
   return null
 }
 
-export async function readDocument(
-  url: string,
-  kind: "html" | "text",
-  signal: AbortSignal,
-) {
+export async function readAttachment(url: string, signal: AbortSignal) {
   const response = await fetch(url, {
     mode: "same-origin",
     redirect: "error",
@@ -35,7 +35,15 @@ export async function readDocument(
   if (!response.ok) {
     throw new Error("Couldn’t open this file.")
   }
-  const data = await response.blob()
+  return await response.blob()
+}
+
+export async function readDocument(
+  url: string,
+  kind: "html" | "text",
+  signal: AbortSignal,
+) {
+  const data = await readAttachment(url, signal)
   if (data.size > MAX_DOCUMENT_BYTES) {
     return null
   }
