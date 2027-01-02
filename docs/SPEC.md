@@ -946,6 +946,8 @@ full of peas: cute, a little playful, never corporate.
 - **Phone first**, installable (manifest, icons, `viewport-fit=cover`, safe
   areas, `100dvh`, keyboard-aware composer). From 900px wide, two panes like
   Messages on a Mac: list on the left, thread on the right.
+  Wordless buttons keep their accessible names on every device. Their hints
+  only appear when the primary pointer can hover.
 - **Peas list**: big title, search, a row per pea (avatar, name, last message
   preview, time, unread dot, live "typing…" preview), pinned peas on top,
   compose button sprouts a new pea.

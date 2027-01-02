@@ -6,10 +6,10 @@ import { useEffect } from "react"
 import { BrokenScreen } from "@/components/broken-screen"
 import { ConnectionPill } from "@/components/connection-pill"
 import { EmptyState } from "@/components/empty-state"
+import { HintProvider } from "@/components/hint"
 import { LoadingPeas } from "@/components/loading-peas"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { LoginScreen } from "@/features/auth/login-screen"
 import { WelcomeScreen } from "@/features/welcome/welcome-screen"
 import { useLive } from "@/lib/live/store"
@@ -19,8 +19,6 @@ import { reportProblem } from "@/lib/report-problem"
 import { routeTree } from "@/routeTree.gen"
 
 const RETRY_EVERY_MS = 4000
-/** Long enough that crossing the screen does not set hints off. */
-const HINT_DELAY_MS = 400
 
 const router = createRouter({
   routeTree,
@@ -90,11 +88,11 @@ function Gate() {
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider delay={HINT_DELAY_MS}>
+      <HintProvider>
         <Gate />
         <ConnectionPill />
         <Toaster theme="dark" position="top-center" />
-      </TooltipProvider>
+      </HintProvider>
     </QueryClientProvider>
   )
 }
