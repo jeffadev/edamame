@@ -1,4 +1,4 @@
-import { pickLook } from "@edamame/shared/avatar-look"
+import { customLook, pickLook } from "@edamame/shared/avatar-look"
 import { CLIS, PEA_MODELS } from "@edamame/shared/models"
 import type { CreatePeaInput } from "@edamame/shared/peas"
 import type { SearchHit } from "@edamame/shared/thread"
@@ -172,6 +172,10 @@ export function createMockApi(): EdamameApi {
         const look = pickLook(others, () => nextId("look"), pea)
         return world.patchPea(peaId, look)
       }),
+    saveLook: (peaId, input) =>
+      respond(() =>
+        world.patchPea(peaId, customLook(world.getPea(peaId), input)),
+      ),
 
     thread: (peaId, query) =>
       respond(() => {

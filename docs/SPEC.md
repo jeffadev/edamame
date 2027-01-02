@@ -823,7 +823,11 @@ dropped. Do this before a release has a key.
   gets one no other pea has. With none free it gets the middle of the widest gap
   between the others. Its face is the one least like theirs out of 40.
 - `POST /api/peas/:id/look` gives a pea another face and colour by the same
-  rules. Nothing else changes a look: older peas keep theirs, whatever it is.
+  rules. Older peas keep their looks until someone changes them.
+- `PUT /api/peas/:id/look` saves a face and hue chosen by hand. Two peas
+  can match if you like. Changing just the colour keeps the original seed.
+  For a chosen face, `avatarSeed` holds `custom-v1:` followed by the validated
+  traits as JSON. The random picker takes both kinds of seed into account.
 - The user can rename a pea to anything, any time.
 - A freshly sprouted pea sends the first message itself (a short hello in
   character). When a pea sprouts another, both threads get a system note
@@ -945,7 +949,8 @@ full of peas: cute, a little playful, never corporate.
   with each step, its output and its screenshot. No mention of where it ran.
 - **Tapbacks**: long-press or double-tap a bubble. With a mouse, a small button
   comes up beside the bubble under it.
-- **Contact card** (sheet): big avatar with a button for a new look,
+- **Contact card** (sheet): tap the big avatar to edit its look, or use the
+  button beside it for a new look at random. The card also has an
   editable name, tagline, personality, purpose, model picker, usage (today /
   7 days / all time), routines (add, edit, toggle, run now), memory (digest, memories with add/edit/pin/delete,
   context meter), family (sprouted by / sprouts), compost.
@@ -957,7 +962,9 @@ full of peas: cute, a little playful, never corporate.
 - **When a screen breaks**, a plain "Something broke" with a reload button takes
   its place, and the server is told.
 - **Avatars**: a deterministic, drawn-in-SVG pea character per `avatarSeed` +
-  `hue` (face, cheeks, little leaf or accessory). No image files.
+  `hue`. Choose a colour, what sits on top, eyes, mouth, cheeks and accessories.
+  Fine-tune the tilt and the spacing and height of the eyes. Shuffle tries
+  another look. Reset goes back to the saved one. Only Save applies the preview.
 - Empty, loading and error states all get the same care and the same voice.
 - **Never interrupted, updated when asked.** A service worker
   (`apps/web/service-worker/`, written to `/sw.js` by the build) keeps the

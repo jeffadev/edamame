@@ -1,4 +1,8 @@
-import { pickLook } from "@edamame/shared/avatar-look"
+import {
+  customLook,
+  type LookInput,
+  pickLook,
+} from "@edamame/shared/avatar-look"
 import type { CreatePeaInput, Pea, UpdatePeaInput } from "@edamame/shared/peas"
 
 import { ConflictError } from "../../lib/errors"
@@ -51,7 +55,7 @@ export function createPeasService(deps: PeasDeps) {
   const { repo, roster, bus, settings, engine, thread, clis } = deps
   /** Peas sprout one at a time, so names and the limit cannot race. */
   const sproutInLine = createLine()
-  /** Looks are picked and saved one at a time, so no two get one colour. */
+  /** One at a time so the next random pick sees every colour in use. */
   const lookInLine = createLine()
 
   async function sprout(input: CreatePeaInput, origin: Origin): Promise<Pea> {
@@ -142,16 +146,21 @@ export function createPeasService(deps: PeasDeps) {
       return await roster.get(id)
     },
 
-    /** Another face and colour, unlike those of the other peas. */
-    async refreshLook(id: string): Promise<Pea> {
-      await lookInLine(async () => {
+    /** Use the chosen look, or pick one unlike the other peas'. */
+    refreshLook(id: string, input?: LookInput): Promise<Pea> {
+      return lookInLine(async () => {
         const current = await roster.require(id)
-        const others = (await repo.list()).filter((other) => other.id !== id)
-        const look = pickLook(others, newId, current)
+        const look = input
+          ? customLook(current, input)
+          : pickLook(
+              (await repo.list()).filter((other) => other.id !== id),
+              newId,
+              current,
+            )
         await repo.update(id, { ...look, updatedAt: Date.now() })
+        await roster.publish(id)
+        return await roster.get(id)
       })
-      await roster.publish(id)
-      return await roster.get(id)
     },
 
     async markRead(id: string): Promise<Pea> {

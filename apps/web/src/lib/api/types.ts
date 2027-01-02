@@ -1,4 +1,5 @@
 import type { AnswerApprovalInput } from "@edamame/shared/approvals"
+import type { LookInput } from "@edamame/shared/avatar-look"
 import type {
   AddCardInput,
   SavedCard,
@@ -72,6 +73,7 @@ export interface EdamameApi {
   stopPea: (peaId: string) => Promise<Pea>
   /** Gives the pea another face and colour. */
   refreshLook: (peaId: string) => Promise<Pea>
+  saveLook: (peaId: string, input: LookInput) => Promise<Pea>
 
   thread: (peaId: string, query?: ThreadQuery) => Promise<ThreadPage>
   sendMessage: (

@@ -1,3 +1,4 @@
+import { lookInputSchema } from "@edamame/shared/avatar-look"
 import {
   createPeaInputSchema,
   updatePeaInputSchema,
@@ -42,6 +43,15 @@ export function createPeasRoutes({ peas, roster }: AppDeps) {
     )
     .post(API.peaLook(":peaId"), validate("param", peaParams), async (c) =>
       c.json(await peas.refreshLook(c.req.valid("param").peaId)),
+    )
+    .put(
+      API.peaLook(":peaId"),
+      validate("param", peaParams),
+      validate("json", lookInputSchema),
+      async (c) => {
+        const { peaId } = c.req.valid("param")
+        return c.json(await peas.refreshLook(peaId, c.req.valid("json")))
+      },
     )
     .post(API.peaStop(":peaId"), validate("param", peaParams), async (c) =>
       c.json(await peas.stop(c.req.valid("param").peaId)),
