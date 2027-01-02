@@ -1,5 +1,13 @@
 import { existsSync } from "node:fs"
-import { chmod, mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises"
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  rename,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -137,7 +145,10 @@ describe("updating under launchd", () => {
     await writeFile(join(mac.bin, "job"), "")
     const ended = mac.run()
     await Bun.sleep(50)
-    await writeFile(join(mac.dataDir, "update.exit-code"), "0\n")
+    // In one step, as the job does it: half a result reads as a failure.
+    const result = join(mac.dataDir, "update.exit-code")
+    await writeFile(`${result}.new`, "0\n")
+    await rename(`${result}.new`, result)
     expect(await ended).toBe(0)
     expect(await mac.loads()).toHaveLength(0)
   })
