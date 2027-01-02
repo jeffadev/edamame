@@ -1,12 +1,12 @@
-import { cn } from "cn"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
-import { type KeyboardEvent, type ReactNode, useState } from "react"
+import type { KeyboardEvent, ReactNode } from "react"
 
 import { IconButton } from "@/components/icon-button"
 import { TopDialog } from "@/components/top-dialog"
 
 import { ActivityTitle } from "./activity-line"
 import type { Shot } from "./activity-steps"
+import { ZoomableImage } from "./zoomable-image"
 
 interface ShotViewerProps {
   shots: Shot[]
@@ -59,7 +59,11 @@ export function ShotViewer({
           <X className="size-6" />
         </IconButton>
       </header>
-      <ZoomableShot key={shot.id} shot={shot} />
+      <ZoomableImage
+        key={shot.id}
+        src={shot.url}
+        alt={shot.title.replaceAll("`", "")}
+      />
       <footer className="flex items-center gap-2 px-2 pt-2 pb-[calc(var(--safe-bottom)+0.75rem)]">
         <IconButton
           label="Previous"
@@ -88,32 +92,5 @@ export function ShotViewer({
         </IconButton>
       </footer>
     </TopDialog>
-  )
-}
-
-/** Fits the screen at first. A tap shows it at its real size, to pan around. */
-function ZoomableShot({ shot }: { shot: Shot }) {
-  const [isZoomed, setIsZoomed] = useState(false)
-  return (
-    <div className="flex min-h-0 flex-1 overflow-auto overscroll-contain">
-      <button
-        type="button"
-        aria-label={isZoomed ? "Fit to screen" : "Zoom in"}
-        onClick={() => {
-          setIsZoomed(!isZoomed)
-        }}
-        className={cn(
-          "m-auto shrink-0 outline-none",
-          isZoomed ? "cursor-zoom-out" : "size-full cursor-zoom-in",
-        )}
-      >
-        <img
-          src={shot.url}
-          alt={shot.title.replaceAll("`", "")}
-          draggable={false}
-          className={isZoomed ? "max-w-none" : "size-full object-contain"}
-        />
-      </button>
-    </div>
   )
 }
