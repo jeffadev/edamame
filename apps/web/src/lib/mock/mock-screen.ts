@@ -23,6 +23,7 @@ export function mockScreen(currentPicture: () => string): OpenScreen {
       setControl: (isControlling) => {
         picture.style.cursor = isControlling ? "default" : ""
       },
+      focus: () => undefined,
       pressKey: () => undefined,
       close: () => {
         clearTimeout(connecting)

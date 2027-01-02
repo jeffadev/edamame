@@ -10,10 +10,11 @@ const PADDING = " ".repeat(64)
 
 interface PhoneKeyboardProps {
   onKey: (keysym: number) => void
+  onPaste: (text: string) => void
 }
 
 /** Brings up the phone's keyboard and passes on what's typed. */
-export function PhoneKeyboard({ onKey }: PhoneKeyboardProps) {
+export function PhoneKeyboard({ onKey, onPaste }: PhoneKeyboardProps) {
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const sentRef = useRef(PADDING)
   const [isUp, setIsUp] = useState(false)
@@ -53,8 +54,21 @@ export function PhoneKeyboard({ onKey }: PhoneKeyboardProps) {
         onBlur={() => {
           setIsUp(false)
         }}
+        onPaste={(event) => {
+          event.preventDefault()
+          onPaste(event.clipboardData.getData("text/plain"))
+        }}
         onInput={(event) => {
           const { nativeEvent } = event
+          if (
+            nativeEvent instanceof InputEvent &&
+            nativeEvent.inputType === "insertFromPaste"
+          ) {
+            // Some keyboards report only the edit. Don't turn it into keys.
+            reset(event.currentTarget)
+            onPaste(nativeEvent.data ?? "")
+            return
+          }
           forward(
             event.currentTarget,
             nativeEvent instanceof InputEvent && nativeEvent.isComposing,
