@@ -38,7 +38,7 @@ export function Sheet({
     >
       <DrawerContent
         className={cn(
-          "mx-auto max-w-[36rem] rounded-b-none border-0 [--drawer-bleed-background:var(--popover)] [--drawer-content-max-height:calc(var(--app-height)-var(--safe-top)-0.75rem)]! [--drawer-inset:0px]",
+          "mx-auto max-w-[36rem] rounded-b-none border-0 [--drawer-bleed-background:var(--popover)] [--drawer-content-max-height:calc(var(--app-height)-var(--safe-top)-0.75rem)]! [--drawer-inset:0px] data-[swipe-direction=down]:bottom-(--keyboard-inset)",
           size === "full" && "[--drawer-content-height:100dvh]",
         )}
       >

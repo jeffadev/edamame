@@ -47,6 +47,10 @@ export function RowInput({ className, ...props }: ComponentProps<"input">) {
   )
 }
 
+/**
+ * Grows with its text. While you type on a phone it stops at what fits in a
+ * sheet above the keyboard, and scrolls inside, so the cursor stays in sight.
+ */
 export function RowTextarea({
   className,
   ...props
@@ -54,7 +58,7 @@ export function RowTextarea({
   return (
     <textarea
       className={cn(
-        "field-sizing-content min-h-16 w-full resize-none bg-transparent pt-1 text-[17px] leading-snug outline-none placeholder:text-muted-foreground",
+        "field-sizing-content min-h-16 w-full resize-none bg-transparent pt-1 text-[17px] leading-snug outline-none placeholder:text-muted-foreground pointer-coarse:focus:max-h-[max(5rem,calc(var(--app-height)-var(--safe-top)-8.5rem))]",
         className,
       )}
       {...props}

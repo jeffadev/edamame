@@ -137,6 +137,8 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --app-height: 100dvh;
+  /* How much of the page the keyboard covers, where the page keeps its height. */
+  --keyboard-inset: 0px;
 }
 
 /* The home indicator is hidden behind the keyboard, so drop its inset. */
