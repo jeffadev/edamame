@@ -74,5 +74,9 @@ export function useScreenSession(isRunning: boolean) {
     sessionRef.current?.pressKey(keysym)
   }
 
-  return { targetRef, connection, pressKey }
+  function focusScreen() {
+    sessionRef.current?.focus()
+  }
+
+  return { targetRef, connection, peaId, pressKey, focusScreen }
 }

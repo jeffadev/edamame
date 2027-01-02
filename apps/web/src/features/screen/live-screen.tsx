@@ -5,11 +5,10 @@ import { X } from "lucide-react"
 import { IconButton } from "@/components/icon-button"
 import { TypingPeas } from "@/components/typing-peas"
 import { Button } from "@/components/ui/button"
-import { useMediaQuery } from "@/hooks/use-media-query"
 import { useLive } from "@/lib/live/store"
 import { takeOver, useScreenView } from "@/lib/screen-view"
 
-import { PhoneKeyboard } from "./phone-keyboard"
+import { ScreenInput } from "./screen-input"
 import { type Connection, useScreenSession } from "./use-screen-session"
 
 const NOT_RUNNING: Record<
@@ -37,32 +36,44 @@ interface LiveScreenProps {
 export function LiveScreen({ onClose, onHandBack }: LiveScreenProps) {
   const state = useLive((live) => live.computer?.state ?? "stopped")
   const isRunning = state === "running"
-  const { targetRef, connection, pressKey } = useScreenSession(isRunning)
+  const { targetRef, connection, peaId, pressKey, focusScreen } =
+    useScreenSession(isRunning)
   const isControlling = useScreenView((view) => view.isControlling)
-  const isTouch = useMediaQuery("(pointer: coarse)")
   const isLive = isRunning && connection === "connected"
+
+  const close = (
+    <IconButton label="Close the screen" onClick={onClose} className="mr-auto">
+      <X className="size-6" />
+    </IconButton>
+  )
+  const control = (
+    <Button
+      variant={isControlling ? "default" : "secondary"}
+      disabled={!isLive && !isControlling}
+      onClick={isControlling ? onHandBack : takeOver}
+      className="mr-1 h-9 px-4 text-[15px]"
+    >
+      {isControlling ? "Hand back" : "Take over"}
+    </Button>
+  )
 
   return (
     <div className="relative flex h-full flex-col">
-      <header className="flex h-[calc(var(--safe-top)+3.25rem)] shrink-0 items-center gap-1 px-2 pt-(--safe-top)">
-        <IconButton
-          label="Close the screen"
-          onClick={onClose}
-          className="mr-auto"
-        >
-          <X className="size-6" />
-        </IconButton>
-        {isLive && isControlling && isTouch && (
-          <PhoneKeyboard onKey={pressKey} />
+      <header className="flex shrink-0 items-center gap-1 px-2 pt-[calc(var(--safe-top)+0.25rem)] pb-1">
+        {isLive && isControlling ? (
+          <ScreenInput
+            key={peaId}
+            leading={close}
+            trailing={control}
+            onKey={pressKey}
+            onDone={focusScreen}
+          />
+        ) : (
+          <>
+            {close}
+            {control}
+          </>
         )}
-        <Button
-          variant={isControlling ? "default" : "secondary"}
-          disabled={!isLive && !isControlling}
-          onClick={isControlling ? onHandBack : takeOver}
-          className="mr-1 h-9 px-4 text-[15px]"
-        >
-          {isControlling ? "Hand back" : "Take over"}
-        </Button>
       </header>
       <div className="relative min-h-0 flex-1 px-2 pb-[calc(var(--safe-bottom)+0.5rem)]">
         <div

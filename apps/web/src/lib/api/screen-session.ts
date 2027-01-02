@@ -2,6 +2,8 @@
 export interface ScreenSession {
   /** False shows the picture only. */
   setControl: (isControlling: boolean) => void
+  /** Returns the hardware keyboard to the screen after using a local field. */
+  focus: () => void
   /** Presses and releases a key, by its X11 keysym. */
   pressKey: (keysym: number) => void
   close: () => void

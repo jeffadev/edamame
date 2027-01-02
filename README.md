@@ -63,7 +63,9 @@ there, open an issue with what `edamame doctor` says.
   only tell me if it is under $150".
 - **Use a computer.** Peas share a desktop with a browser, a terminal and files. Each
   has its own browser window, so several can browse at once. You can watch, and take
-  over the mouse and keyboard.
+  over the mouse and keyboard. To paste a line of text, select a box on the
+  computer, tap **Paste from device**, paste into the masked field and check
+  where the cursor is before tapping **Paste**.
 - **Sign in and pay.** You type a password or card number into a private form, and
   the server enters it on the page. The pea is not told what you typed.
 - **Shop.** Ask for wide trousers on sale and swipe through cards with pictures,

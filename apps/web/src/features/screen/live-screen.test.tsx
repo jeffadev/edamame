@@ -18,7 +18,12 @@ import {
 import { LiveScreen } from "./live-screen"
 import { ScreenSheet } from "./screen-sheet"
 
-const session = { setControl: vi.fn(), pressKey: vi.fn(), close: vi.fn() }
+const session = {
+  setControl: vi.fn(),
+  focus: vi.fn(),
+  pressKey: vi.fn(),
+  close: vi.fn(),
+}
 let handlers: ScreenHandlers | null = null
 let shownPeaId: string | null = null
 
@@ -76,10 +81,47 @@ describe("LiveScreen", () => {
     watchScreen()
     await openAndConnect()
     expect(session.setControl).toHaveBeenLastCalledWith(false)
+    expect(screen.queryByLabelText("Paste from device")).toBeNull()
     await user.click(screen.getByRole("button", { name: "Take over" }))
     expect(session.setControl).toHaveBeenLastCalledWith(true)
+    expect(screen.getByLabelText("Paste from device")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Hand back" }))
+    expect(screen.queryByLabelText("Paste from device")).toBeNull()
     expect(session.setControl).toHaveBeenLastCalledWith(false)
+  })
+
+  it("replaces the controls during paste and clears the field on losing control", async () => {
+    const user = userEvent.setup()
+    helpOnScreen("mabel", vi.fn())
+    await openAndConnect()
+    await user.click(screen.getByLabelText("Paste from device"))
+    await user.paste("not sent")
+    expect(screen.queryByLabelText("Close the screen")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Hand back" })).toBeNull()
+    act(() => {
+      handBack()
+    })
+    expect(screen.queryByLabelText("Text to paste")).toBeNull()
+    expect(session.pressKey).not.toHaveBeenCalled()
+  })
+
+  it("discards a pending paste when another pea needs help", async () => {
+    const user = userEvent.setup()
+    helpOnScreen("mabel", vi.fn())
+    await openAndConnect()
+    await user.click(screen.getByLabelText("Paste from device"))
+    await user.paste("only for the first window")
+    const first = handlers
+    act(() => {
+      helpOnScreen("otis", vi.fn())
+    })
+    await vi.waitFor(() => {
+      expect(handlers).not.toBe(first)
+    })
+    act(() => handlers?.onConnect())
+    await user.click(screen.getByLabelText("Paste from device"))
+    expect(screen.getByLabelText("Text to paste")).toHaveValue("")
+    expect(session.pressKey).not.toHaveBeenCalled()
   })
 
   it("turns to another pea's window without opening anew", async () => {
@@ -138,11 +180,15 @@ describe("LiveScreen", () => {
   })
 
   it("comes back by itself, still in control, after a drop", async () => {
+    const user = userEvent.setup()
     helpOnScreen("mabel", vi.fn())
     await openAndConnect()
+    await user.click(screen.getByLabelText("Paste from device"))
+    await user.paste("never replay this")
     const first = handlers
     session.setControl.mockClear()
     act(() => first?.onLost())
+    expect(screen.queryByLabelText("Text to paste")).toBeNull()
     expect(screen.getByRole("status")).toHaveTextContent("Trying again")
     await vi.waitFor(
       () => {
@@ -152,6 +198,9 @@ describe("LiveScreen", () => {
     )
     act(() => handlers?.onConnect())
     expect(session.setControl).toHaveBeenLastCalledWith(true)
+    await user.click(screen.getByLabelText("Paste from device"))
+    expect(screen.getByLabelText("Text to paste")).toHaveValue("")
+    expect(session.pressKey).not.toHaveBeenCalled()
   })
 
   it("says so when the computer isn't running", () => {

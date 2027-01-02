@@ -550,7 +550,17 @@ anything. Peas live on the host (in the app, in the conversation).
     conversation on wide layouts, a full-screen sheet on a phone. View-only.
     Closing it changes nothing: the pea keeps working.
   - _Take over, hand back._ One button gives the user the mouse and keyboard;
-    the same button hands it back. No other controls.
+    the same button hands it back. On a phone a keyboard button brings up the
+    device keyboard.
+  - _Paste from device._ During takeover the user selects a box on the computer,
+    pastes into a masked field on their device and confirms. The live connection
+    types the text as keys, leaving the computer's shared clipboard alone. The
+    user checks the site and the box themselves. The checks for saved logins do
+    not apply here. A pending paste is discarded when the user gives up control,
+    switches to another pea's screen or loses the connection. Each paste takes
+    up to 4,096 printable ASCII characters. Tab and Return could change fields
+    or submit a form, and the desktop can silently drop characters outside its
+    keyboard layout.
   - _Asking for help._ When a pea hits a step only a person can do (sign-in,
     captcha, a code), it calls `ask_for_help` with a short reason. That posts a
     `needs_help` note in the thread, shown as a card with an "Open the screen"

@@ -32,14 +32,19 @@ export function openNovncScreen(
       onLost()
     }
   })
+  function focus() {
+    if (!rfb.viewOnly && hasMouse) {
+      rfb.focus({ preventScroll: true })
+    } else {
+      rfb.blur()
+    }
+  }
+
   return {
+    focus,
     setControl(isControlling) {
       rfb.viewOnly = !isControlling
-      if (isControlling && hasMouse) {
-        rfb.focus({ preventScroll: true })
-      } else {
-        rfb.blur()
-      }
+      focus()
     },
     pressKey(keysym) {
       rfb.sendKey(keysym, null)
