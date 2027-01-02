@@ -45,7 +45,11 @@ hash_of() {
     cut -d ' ' -f 1
 }
 
-download() { curl -fsSL --retry 3 -o "$2" "$1" || stop "Could not download $1"; }
+# Gives up when nothing comes in for a minute: nobody may be there to stop it.
+download() {
+  curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1 --speed-time 60 \
+    -o "$2" "$1" || stop "Could not download $1"
+}
 
 # get_bun <platform> <release folder>
 get_bun() {

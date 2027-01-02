@@ -30,9 +30,10 @@ load_agent() {
   # One that was disabled in the past would be refused.
   launchctl enable "$AGENT_DOMAIN/$1" 2>/dev/null || true
   # Right after a bootout, launchd may need another moment.
-  until launchctl bootstrap "$AGENT_DOMAIN" "$AGENT_DIR/$1.plist" 2>/dev/null; do
+  until launchctl bootstrap "$AGENT_DOMAIN" "$AGENT_DIR/$1.plist" 2>/dev/null ||
+    agent_loaded "$1"; do
     tries=$((tries + 1))
-    [ "$tries" -lt 5 ] || fail "launchd did not accept $AGENT_DIR/$1.plist."
+    [ "$tries" -lt 20 ] || fail "launchd did not accept $AGENT_DIR/$1.plist."
     sleep 1
   done
 }
@@ -41,7 +42,8 @@ load_agent() {
 write_agent() {
   local plist="$AGENT_DIR/$1.plist"
   mkdir -p "$AGENT_DIR"
-  sed "s|@HOME@|$HOME|g" "$2/launchd/$1.plist" >"$plist.new"
+  sed "s|@HOME@|$HOME|g" "$2/launchd/$1.plist" >"$plist.new" ||
+    fail "Could not write $plist."
   # launchd refuses one that others may write to.
   chmod 644 "$plist.new"
   mv -f "$plist.new" "$plist"

@@ -151,8 +151,14 @@ delete them.
 touched; a pea that is busy is cut off.
 
 The app says when there is one: a button appears at the bottom of the list of
-peas. On Linux the user can install the release from there. On a Mac, and when
-edamame was built from a clone, it shows the command to run instead.
+peas, and the user can install the release from there. When edamame was built from
+a clone, it shows the command to run instead.
+
+If a new release does not come up, the one from before is put back. What an update
+from the app printed is in `~/.local/share/edamame/data/update.log`. If edamame does
+not come back, look there, then try `edamame status`, `edamame start` and
+`edamame update`. Updating from the app on a Mac is new and was written without a
+Mac to try it on.
 
 To know, edamame asks GitHub for the latest release a few times a day. The
 request carries nothing about the install. `EDAMAME_UPDATE_CHECK=off` in the

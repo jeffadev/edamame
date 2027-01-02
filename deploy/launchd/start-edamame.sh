@@ -17,6 +17,8 @@ export PORT=7327
 export EDAMAME_DATA_DIR="$APP_DIR/data"
 export EDAMAME_WEB_DIST="$APP_DIR/current/apps/web/dist"
 export_settings
+# Tells the server what runs it, so that it can update itself.
+export EDAMAME_LAUNCHD_AGENT=1
 
 cd "$APP_DIR/current"
 # A release has its own Bun.

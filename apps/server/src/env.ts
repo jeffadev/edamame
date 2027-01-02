@@ -51,6 +51,8 @@ const envSchema = z.object({
     .default(RELEASE_REPO),
   /** Set by systemd for the processes of a unit. */
   INVOCATION_ID: z.string().optional(),
+  /** Set by deploy/launchd/start-edamame.sh. */
+  EDAMAME_LAUNCHD_AGENT: z.string().optional(),
 })
 
 export interface Config {
@@ -77,6 +79,8 @@ export interface Config {
   releaseRepo: string | null
   /** Running as a systemd unit: what we spawn dies with our restarts. */
   isSystemdService: boolean
+  /** Running as a LaunchAgent on a Mac, where the same is true. */
+  isLaunchdAgent: boolean
 }
 
 /** Where a CLI is: as configured, on the PATH, or where installers put it. */
@@ -112,5 +116,6 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
         : null,
     releaseRepo: env.EDAMAME_UPDATE_CHECK === "on" ? env.EDAMAME_REPO : null,
     isSystemdService: env.INVOCATION_ID !== undefined,
+    isLaunchdAgent: env.EDAMAME_LAUNCHD_AGENT !== undefined,
   }
 }

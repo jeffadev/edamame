@@ -8,6 +8,8 @@
 #
 # --lan and --local are remembered (as HOST in edamame.env).
 # SKIP_TAILSCALE=1 leaves Tailscale alone.
+#
+# When the new release does not come up, the one that ran before is put back.
 set -euo pipefail
 
 # Without links: `current` is about to point somewhere else.
@@ -44,11 +46,11 @@ keep_after_logout() {
 wait_for_server() {
   local script_path
   for _ in $(seq 1 60); do
-    if curl -fsS -o /dev/null "$1/api/auth/state" 2>/dev/null; then
+    if curl -fsS --max-time 5 -o /dev/null "$1/api/auth/state" 2>/dev/null; then
       # The page is only up if its scripts load too, not just index.html.
-      script_path="$(curl -fsS "$1/" |
+      script_path="$(curl -fsS --max-time 10 "$1/" |
         grep -o 'src="/assets/[^"]*\.js"' | head -n 1 | sed 's/^src="//; s/"$//' || true)"
-      if [ -z "$script_path" ] || ! curl -fsS -o /dev/null "$1$script_path"; then
+      if [ -z "$script_path" ] || ! curl -fsS --max-time 30 -o /dev/null "$1$script_path"; then
         fail "The web app's scripts are not being served (${script_path:-none found})."
       fi
       return
@@ -58,6 +60,29 @@ wait_for_server() {
   echo "The server did not come up. Recent log:" >&2
   recent_log 40 >&2
   exit 1
+}
+
+# Set as the EXIT trap while the new release is being started, so it also runs
+# when a step fails or somebody stops the script.
+roll_back() {
+  local status=$?
+  trap - EXIT
+  # Every step is tried, whatever became of the one before.
+  set +e
+  [ "$status" != 0 ] || status=1
+  say "That did not work. Going back to the release that ran before"
+  ln -sfn "$previous" "$APP_DIR/current"
+  # In subshells: a step that gives up must not end this.
+  (install_service "$previous/deploy") || (start_service)
+  if (wait_for_server "$(local_url)"); then
+    warn "edamame was not updated. The release from before runs again."
+    # Trying again makes a new folder, so this one would only take up space.
+    case "$ROOT" in "$APP_DIR"/releases/*) rm -rf -- "${ROOT:?}" ;; esac
+  else
+    warn "edamame is not running. 'edamame logs' may say why. To try again:"
+    warn "  edamame restart"
+  fi
+  exit "$status"
 }
 
 publish_to_tailnet() {
@@ -108,6 +133,12 @@ activate() {
       warn "That did not work. edamame runs, but peas have no computer yet."
   fi
 
+  # Not local, for the trap.
+  previous="$(readlink "$APP_DIR/current" 2>/dev/null || true)"
+  if [ "$previous" != "$ROOT" ] && [ -d "$previous/deploy" ]; then
+    trap roll_back EXIT
+  fi
+
   say "Installing and restarting the service"
   ln -sfn "$ROOT" "$APP_DIR/current"
   install_service "$ROOT/deploy"
@@ -115,6 +146,7 @@ activate() {
 
   say "Waiting for the server"
   wait_for_server "$url"
+  trap - EXIT
 
   if [ "${SKIP_TAILSCALE:-0}" != 1 ] && tailscale_connected; then
     publish_to_tailnet "$url"

@@ -886,16 +886,26 @@ HTTP. Releases live in `~/.local/share/edamame/releases`, state in
   `UpdateStatus`: `current`, `latest` (only when newer), `canInstall`, `state`.
 - **Updating from the app.** `POST /api/update/install` runs `edamame update`,
   the same command as by hand, and answers at once with `installing`. The
-  update restarts the service, and systemd stops whatever the service started,
-  so it runs as a transient unit of its own (`systemd-run --user`,
-  `edamame-update-<time>`), with its output in `data/update.log`. When it goes
+  update restarts the service, and systemd and launchd stop whatever the
+  service started, so it runs as a job of its own, with its output in
+  `data/update.log`. On Linux that is a transient unit (`systemd-run --user`,
+  `edamame-update-<time>`). On a Mac it is a one-shot LaunchAgent,
+  `edamame.update`, loaded from a plist in the data folder (in
+  `~/Library/LaunchAgents` it would run again at each login). Its
+  `run-update.sh` leaves the exit code in `data/update.exit-code`, deletes the
+  plist and unloads the job. An update that is still going is waited for, not
+  started twice, and one that takes over half an hour is given up. When it goes
   in, the server is restarted on the new release and the page reconnects; when
   it ends and the server is still there, the state is `failed` (or `idle`, when
   there was nothing newer after all) and nothing was changed. Only a release
-  that runs as a systemd service can do this (`canInstall`): a clone is pulled
-  and built, and on a Mac an update that died halfway would leave edamame
-  stopped, so there the app shows the command instead. Only our own page may
-  ask (`isOwnPage`).
+  that runs as a service can do this (`canInstall`): a clone is pulled and
+  built, so there the app shows the command instead. Only our own page may ask
+  (`isOwnPage`).
+- **A release that does not come up** is taken back: `activate.sh` points
+  `current` at the one before, starts that and deletes the new folder. The
+  database is not taken back, so a migration has to leave it usable for the
+  release before. The server that asked was restarted by then, so the app does
+  not say `failed`: it offers the same release again.
 - **A LaunchAgent, not a LaunchDaemon.** The Claude CLI keeps its login in the
   Keychain, and Podman's machine belongs to the user: both need the user's
   session. The price is that somebody has to be logged in on the Mac.
